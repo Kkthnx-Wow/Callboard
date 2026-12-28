@@ -2,7 +2,7 @@
 
 The right group first, and why.
 
-Callboard is a group finder window for WoW Forever. It puts Blizzard's listings and the "LFM" posts from your chat channels into one list, with the best match for you at the top and the reason written on the row, for example "needs damage" or "in Westfall".
+Callboard is an LFG and group finder window for WoW Forever. It puts Blizzard's listings and the "LFM" posts from your chat channels into one list, with the best match for you at the top and the reason written on the row, for example "needs damage" or "in Westfall".
 
 ![Callboard with a list of dungeon groups. Each row shows the roles that are filled, the classes that fill them and an Ask button.](docs/screenshots/dungeons.png)
 
