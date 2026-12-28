@@ -1,0 +1,100 @@
+796	2	Wailing Caverns	Wailing Caverns	15	24	5
+797	2	Scholomance	Scholomance	58	60	5
+798	2	Ragefire Chasm	Ragefire Chasm	13	18	5
+799	2	Deadmines	Deadmines	17	26	5
+800	2	Shadowfang Keep	Shadowfang Keep	20	30	5
+801	2	Blackfathom Deeps	Blackfathom Deeps	24	32	5
+802	2	Stormwind Stockades	Stormwind Stockades	24	32	5
+803	2	Gnomeregan	Gnomeregan	29	38	5
+804	2	Razorfen Kraul	Razorfen Kraul	29	38	5
+805	2	Scarlet Monastery - Graveyard	Scarlet Graveyard	30	38	5
+806	2	Razorfen Downs	Razorfen Downs	37	46	5
+807	2	Uldaman	Uldaman	41	51	5
+808	2	Zul'Farrak	Zul'Farrak	44	54	5
+809	2	Maraudon	Maraudon	46	55	5
+810	2	Sunken Temple	Sunken Temple	50	60	5
+811	2	Blackrock Depths	Blackrock Depths	52	60	5
+812	2	Lower Blackrock Spire	Lower Blackrock Spire	55	60	5
+813	2	Dire Maul (East)	Dire Maul (East)	54	60	5
+814	2	Dire Maul (West)	Dire Maul (West)	56	60	5
+815	2	Dire Maul (North)	Dire Maul (North)	56	60	5
+816	2	Stratholme (Main Gate)	Stratholme (Main Gate)	58	60	5
+827	2	Scarlet Monastery - Armory	Scarlet Armory	36	44	5
+828	2	Scarlet Monastery - Cathedral	Scarlet Cathedral	38	46	5
+829	2	Scarlet Monastery - Library	Scarlet Library	33	41	5
+836	114	Zul'Gurub	Zul'Gurub	60	60	20
+837	2	Upper Blackrock Spire	Upper Blackrock Spire	59	60	10
+838	114	Onyxia's Lair	Onyxia's Lair	60	60	40
+839	114	Molten Core	Molten Core	60	60	40
+840	114	Blackwing Lair	Blackwing Lair	60	60	40
+841	114	Naxxramas	Naxxramas	60	60	40
+842	114	Ahn'Qiraj Ruins	Ahn'Qiraj Ruins	60	60	20
+843	114	Ahn'Qiraj Temple	Ahn'Qiraj Temple	60	60	40
+853	116	Elwynn Forest	Elwynn Forest	1	14	0
+854	116	Westfall	Westfall	8	24	0
+855	116	Duskwood	Duskwood	18	34	0
+856	116	Dun Morogh	Dun Morogh	1	14	0
+857	116	Loch Modan	Loch Modan	8	24	0
+858	116	Wetlands	Wetlands	18	34	0
+859	116	Stranglethorn Vale	Stranglethorn Vale	28	50	0
+860	116	Blasted Lands	Blasted Lands	43	60	0
+861	116	Swamp of Sorrows	Swamp of Sorrows	33	50	0
+862	116	Redridge Mountains	Redridge Mountains	13	30	0
+863	116	Burning Steppes	Burning Steppes	48	60	0
+864	116	Searing Gorge	Searing Gorge	43	60	0
+865	116	Badlands	Badlands	33	50	0
+866	116	Arathi Highlands	Arathi Highlands	28	44	0
+867	116	Hillsbrad Foothills	Hillsbrad Foothills	18	34	0
+868	116	Hinterlands	Hinterlands	38	54	0
+869	116	Western Plaguelands	Western Plaguelands	48	60	0
+870	116	Eastern Plaguelands	Eastern Plaguelands	53	63	0
+871	116	Tirisfal Glades	Tirisfal Glades	1	14	0
+872	116	Silverpine Forest	Silverpine Forest	8	24	0
+873	116	Alterac Mountains	Alterac Mountains	28	44	0
+874	116	Durotar	Durotar	1	14	0
+875	116	Mulgore	Mulgore	1	14	0
+876	116	The Barrens	The Barrens	8	30	0
+877	116	Stonetalon Mountains	Stonetalon Mountains	13	32	0
+878	116	Thousand Needles	Thousand Needles	23	40	0
+879	116	Desolace	Desolace	28	44	0
+880	116	Feralas	Feralas	38	54	0
+881	116	Dustwallow Marsh	Dustwallow Marsh	33	50	0
+882	116	Tanaris	Tanaris	38	54	0
+883	116	Un'Goro Crater	Un'Goro Crater	45	60	0
+884	116	Silithus	Silithus	53	60	0
+885	116	Teldrassil	Teldrassil	1	14	0
+886	116	Darkshore	Darkshore	8	24	0
+887	116	Ashenvale	Ashenvale	18	34	0
+888	116	Felwood	Felwood	46	60	0
+889	116	Azshara	Azshara	43	60	0
+890	116	Winterspring	Winterspring	53	63	0
+919	118	Warsong Gulch	Warsong Gulch	10	19	10
+920	118	Warsong Gulch	Warsong Gulch	20	29	10
+921	118	Warsong Gulch	Warsong Gulch	30	39	10
+922	118	Warsong Gulch	Warsong Gulch	40	49	10
+923	118	Warsong Gulch	Warsong Gulch	50	59	10
+924	118	Warsong Gulch	Warsong Gulch	60	60	10
+926	118	Arathi Basin	Arathi Basin	20	29	15
+927	118	Arathi Basin	Arathi Basin	30	39	15
+928	118	Arathi Basin	Arathi Basin	40	49	15
+929	118	Arathi Basin	Arathi Basin	50	59	15
+930	118	Arathi Basin	Arathi Basin	60	60	15
+932	118	Alterac Valley	Alterac Valley	51	60	5
+1064	120	Custom	Custom	0	0	0
+1603	2	Stratholme (Service Gate)	Stratholme (Service Gate)	58	60	5
+1981	2	Excavation Site: Wetlands	Excavation Site: Wetlands	26	33	5
+1982	2	Ruins of Lordaeron	Ruins of Lordaeron	15	22	5
+1983	2	City of Dalaran	City of Dalaran	28	35	5
+1984	2	Hall of Thanes	Hall of Thanes	13	20	5
+1989	116	Riverglades	Riverglades	33	54	0
+1990	116	Zephras Isle	Zephras Isle	1	14	0
+1991	116	Mount Hyjal	Hyjal	55	60	0
+1992	118	Darkspear Islands	Darkspear Islands	60	60	15
+1995	118	Darkspear Islands	Darkspear Islands	30	39	15
+1996	118	Darkspear Islands	Darkspear Islands	40	49	15
+1997	118	Darkspear Islands	Darkspear Islands	50	59	15
+1978	2	The Shaper's Terrace	The Shaper's Terrace	58	60	5
+1979	2	Blackmaw Hold	Blackmaw Hold	55	60	5
+1980	2	Alcaz Prison	Alcaz Prison	48	55	5
+1985	2	The Drowned City	The Drowned City	35	42	5
+1986	2	Krol'dok Stronghold	Krol'dok Stronghold	40	47	5

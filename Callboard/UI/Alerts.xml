@@ -1,0 +1,59 @@
+<!--
+	Addon: Callboard
+	File: UI/Alerts.xml
+	Author: Josh "Kkthnx" Russell
+	License: All Rights Reserved. Copyright (c) 2026 Josh "Kkthnx" Russell. See LICENSE.txt.
+	Purpose: The template for the alert toast.
+-->
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/ ..\FrameXML\UI.xsd">
+	<!-- The game's alert stack plays animIn and waitAndAnimOut.animOut by these names. -->
+	<ContainedAlertFrame name="CallboardAlertTemplate" hidden="true" inherits="AlertFrameTemplate" virtual="true">
+		<Size x="312" y="89"/>
+		<Animations>
+			<AnimationGroup parentKey="animIn">
+				<Alpha fromAlpha="0" toAlpha="1" duration="0.2" order="1"/>
+			</AnimationGroup>
+			<AnimationGroup parentKey="waitAndAnimOut">
+				<Alpha parentKey="animOut" startDelay="4" fromAlpha="1" toAlpha="0" duration="1.5">
+					<Scripts>
+						<OnFinished>
+							self:GetRegionParent():Hide();
+						</OnFinished>
+					</Scripts>
+				</Alpha>
+			</AnimationGroup>
+		</Animations>
+		<Layers>
+			<Layer level="BACKGROUND" textureSubLevel="-1">
+				<Texture parentKey="Icon">
+					<Size x="64" y="64"/>
+					<Anchors>
+						<Anchor point="LEFT" x="18" y="0"/>
+					</Anchors>
+				</Texture>
+			</Layer>
+			<Layer level="BACKGROUND">
+				<Texture atlas="recipetoast-bg" useAtlasSize="true">
+					<Anchors>
+						<Anchor point="CENTER"/>
+					</Anchors>
+				</Texture>
+			</Layer>
+			<Layer level="ARTWORK">
+				<FontString parentKey="Title" inherits="GameFontNormal" wordwrap="false" maxLines="1">
+					<Size x="0" y="16"/>
+					<Anchors>
+						<Anchor point="TOPLEFT" x="98" y="-15"/>
+						<Anchor point="TOPRIGHT" x="-24" y="-15"/>
+					</Anchors>
+				</FontString>
+				<FontString parentKey="Name" inherits="GameFontHighlightSmall" justifyH="CENTER" justifyV="MIDDLE" maxLines="3">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="98" y="-33"/>
+						<Anchor point="BOTTOMRIGHT" x="-24" y="15"/>
+					</Anchors>
+				</FontString>
+			</Layer>
+		</Layers>
+	</ContainedAlertFrame>
+</Ui>

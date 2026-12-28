@@ -1,0 +1,69 @@
+## Interface: 16001
+## Title: Callboard
+## Notes: The right group first, and why. Find a group or fill one from listings and chat in one list.
+## Notes-deDE: Die richtige Gruppe zuerst, und warum sie passt. Findet eine Gruppe oder füllt Eure eigene, mit Einträgen und Chat in einer Liste.
+## Notes-esES: Primero el grupo que te conviene, y por qué. Encuentra grupo o completa el tuyo con los anuncios y el chat en una sola lista.
+## Notes-esMX: Primero el grupo indicado para ti, y por qué. Encuentra grupo o completa el tuyo con los listados y el chat en una sola lista.
+## Notes-frFR: Le bon groupe en premier, et pourquoi. Trouvez un groupe ou complétez le vôtre à partir des annonces et de la discussion, dans une seule liste.
+## Notes-itIT: Il gruppo giusto per primo, e perché. Trova un gruppo o completa il tuo da annunci e chat, in un'unica lista.
+## Notes-koKR: 딱 맞는 파티를 맨 위에, 그 이유까지. 파티 찾기와 대화 채널의 글을 한 목록에 모아 파티를 찾거나 파티원을 구합니다.
+## Notes-ptBR: Primeiro o grupo certo, e por quê. Encontre um grupo ou complete o seu com os anúncios e o bate-papo em uma só lista.
+## Notes-ruRU: Нужная группа первой, и понятно почему. Найдите группу или соберите свою: объявления и чат в одном списке.
+## Notes-zhCN: 最合适的队伍排在最前，理由一目了然。在一个列表中汇集队伍查找器和聊天里的信息，帮你找到队伍或招满队员。
+## Notes-zhTW: 最適合的隊伍排第一，原因也告訴你。隊伍搜尋器和聊天的訊息都在同一份清單，找隊伍或找隊員都方便。
+## Author: Josh "Kkthnx" Russell
+## X-License: All Rights Reserved
+## Version: 0.9.1
+## Category: Kkthnx's AddOns
+## Category-enUS: Kkthnx's AddOns
+## IconTexture: Interface\AddOns\Callboard\Media\Icon
+## SavedVariables: CallboardDB
+## SavedVariablesPerCharacter: CallboardCharDB
+## AddonCompartmentFunc: Callboard_OnCompartmentClick
+
+# Addon: Callboard
+# File: Callboard.toc
+# Author: Josh "Kkthnx" Russell
+# License: All Rights Reserved. Copyright (c) 2026 Josh "Kkthnx" Russell. See LICENSE.txt.
+# Purpose: Tells the game about the addon and lists its files in the order they load.
+
+Core/Core.lua
+
+Locales/Text.lua
+Locales/deDE.lua
+Locales/esES.lua
+Locales/esMX.lua
+Locales/frFR.lua
+Locales/itIT.lua
+Locales/koKR.lua
+Locales/ptBR.lua
+Locales/ruRU.lua
+Locales/zhCN.lua
+Locales/zhTW.lua
+Locales/Phrases.lua
+
+Core/Data.lua
+
+Groups/People.lua
+Groups/Activities.lua
+Groups/Access.lua
+Groups/Board.lua
+Groups/Listings.lua
+Groups/Context.lua
+
+Chat/Messages.lua
+Chat/Contacts.lua
+Chat/EnglishNames.lua
+Chat/ChatReader.lua
+
+UI/Rows.xml
+UI/Rows.lua
+UI/FilterMenu.lua
+UI/Prompt.lua
+UI/RowMenu.lua
+UI/Window.lua
+UI/SideTab.lua
+UI/Minimap.lua
+UI/Alerts.xml
+UI/Alerts.lua
+UI/Settings.lua

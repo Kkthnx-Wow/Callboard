@@ -1,0 +1,15 @@
+<!--
+	Addon: Callboard
+	File: Bindings.xml
+	Author: Josh "Kkthnx" Russell
+	License: All Rights Reserved. Copyright (c) 2026 Josh "Kkthnx" Russell. See LICENSE.txt.
+	Purpose: The key bindings: open or close the window, and search.
+-->
+<Bindings>
+	<Binding name="CALLBOARD_TOGGLE" category="ADDONS">
+		Callboard_Toggle()
+	</Binding>
+	<Binding name="CALLBOARD_SEARCH" category="ADDONS">
+		Callboard_Search()
+	</Binding>
+</Bindings>

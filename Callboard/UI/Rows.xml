@@ -1,0 +1,203 @@
+<!--
+	Addon: Callboard
+	File: UI/Rows.xml
+	Author: Josh "Kkthnx" Russell
+	License: All Rights Reserved. Copyright (c) 2026 Josh "Kkthnx" Russell. See LICENSE.txt.
+	Purpose: The templates for the lines and section headers of the list.
+-->
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/ ..\FrameXML\UI.xsd">
+	<Button name="CallboardHeaderTemplate" virtual="true">
+		<Size x="312" y="32"/>
+		<Layers>
+			<Layer level="BACKGROUND">
+				<Texture atlas="common-button-list-collapseExpand">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="3" y="-6"/>
+						<Anchor point="BOTTOMRIGHT" x="-3" y="0"/>
+					</Anchors>
+				</Texture>
+			</Layer>
+			<Layer level="ARTWORK">
+				<FontString parentKey="Label" inherits="GameFontNormal" justifyH="LEFT">
+					<Anchors>
+						<Anchor point="LEFT" x="14" y="-3"/>
+					</Anchors>
+				</FontString>
+				<Texture parentKey="ExpandIcon" atlas="common-button-list-plus" useAtlasSize="true" hidden="true">
+					<Anchors>
+						<Anchor point="CENTER" relativePoint="RIGHT" x="-18" y="-3"/>
+					</Anchors>
+				</Texture>
+				<Texture parentKey="CollapseIcon" atlas="common-button-list-minus" useAtlasSize="true">
+					<Anchors>
+						<Anchor point="CENTER" relativePoint="RIGHT" x="-18" y="-3"/>
+					</Anchors>
+				</Texture>
+			</Layer>
+			<Layer level="HIGHLIGHT">
+				<Texture atlas="common-button-list-collapseExpand" alphaMode="ADD">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="3" y="-6"/>
+						<Anchor point="BOTTOMRIGHT" x="-3" y="0"/>
+					</Anchors>
+				</Texture>
+			</Layer>
+		</Layers>
+	</Button>
+
+	<Button name="CallboardRowTemplate" virtual="true">
+		<Size x="312" y="52"/>
+		<Layers>
+			<Layer level="BACKGROUND">
+				<Texture atlas="groupfinder-highlightbar">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="3" y="-2"/>
+						<Anchor point="BOTTOMRIGHT" x="-3" y="0"/>
+					</Anchors>
+				</Texture>
+			</Layer>
+			<Layer level="BORDER">
+				<Texture parentKey="Selected" atlas="groupfinder-highlightbar-yellow" alphaMode="ADD" alpha="0.5" hidden="true">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="3" y="-2"/>
+						<Anchor point="BOTTOMRIGHT" x="-3" y="0"/>
+					</Anchors>
+				</Texture>
+			</Layer>
+			<Layer level="ARTWORK" textureSubLevel="-1">
+				<Texture parentArray="Arrows" atlas="auctionhouse-icon-buyallarrow" hidden="true">
+					<Size x="10" y="10"/>
+					<Anchors>
+						<Anchor point="TOPRIGHT" x="-190" y="-25"/>
+					</Anchors>
+				</Texture>
+				<Texture parentArray="Arrows" atlas="auctionhouse-icon-buyallarrow" hidden="true">
+					<Size x="10" y="10"/>
+					<Anchors>
+						<Anchor point="TOPRIGHT" x="-172" y="-25"/>
+					</Anchors>
+				</Texture>
+				<Texture parentArray="Arrows" atlas="auctionhouse-icon-buyallarrow" hidden="true">
+					<Size x="10" y="10"/>
+					<Anchors>
+						<Anchor point="TOPRIGHT" x="-154" y="-25"/>
+					</Anchors>
+				</Texture>
+				<Texture parentArray="Arrows" atlas="auctionhouse-icon-buyallarrow" hidden="true">
+					<Size x="10" y="10"/>
+					<Anchors>
+						<Anchor point="TOPRIGHT" x="-136" y="-25"/>
+					</Anchors>
+				</Texture>
+				<Texture parentArray="Arrows" atlas="auctionhouse-icon-buyallarrow" hidden="true">
+					<Size x="10" y="10"/>
+					<Anchors>
+						<Anchor point="TOPRIGHT" x="-118" y="-25"/>
+					</Anchors>
+				</Texture>
+			</Layer>
+			<Layer level="ARTWORK">
+				<Texture parentArray="Slots">
+					<Size x="18" y="18"/>
+					<Anchors>
+						<Anchor point="TOPRIGHT" x="-186" y="-8"/>
+					</Anchors>
+				</Texture>
+				<Texture parentArray="Slots">
+					<Size x="18" y="18"/>
+					<Anchors>
+						<Anchor point="TOPRIGHT" x="-168" y="-8"/>
+					</Anchors>
+				</Texture>
+				<Texture parentArray="Slots">
+					<Size x="18" y="18"/>
+					<Anchors>
+						<Anchor point="TOPRIGHT" x="-150" y="-8"/>
+					</Anchors>
+				</Texture>
+				<Texture parentArray="Slots">
+					<Size x="18" y="18"/>
+					<Anchors>
+						<Anchor point="TOPRIGHT" x="-132" y="-8"/>
+					</Anchors>
+				</Texture>
+				<Texture parentArray="Slots">
+					<Size x="18" y="18"/>
+					<Anchors>
+						<Anchor point="TOPRIGHT" x="-114" y="-8"/>
+					</Anchors>
+				</Texture>
+				<Texture parentArray="Classes" hidden="true">
+					<Size x="16" y="16"/>
+					<Anchors>
+						<Anchor point="TOPRIGHT" x="-187" y="-33"/>
+					</Anchors>
+				</Texture>
+				<Texture parentArray="Classes" hidden="true">
+					<Size x="16" y="16"/>
+					<Anchors>
+						<Anchor point="TOPRIGHT" x="-169" y="-33"/>
+					</Anchors>
+				</Texture>
+				<Texture parentArray="Classes" hidden="true">
+					<Size x="16" y="16"/>
+					<Anchors>
+						<Anchor point="TOPRIGHT" x="-151" y="-33"/>
+					</Anchors>
+				</Texture>
+				<Texture parentArray="Classes" hidden="true">
+					<Size x="16" y="16"/>
+					<Anchors>
+						<Anchor point="TOPRIGHT" x="-133" y="-33"/>
+					</Anchors>
+				</Texture>
+				<Texture parentArray="Classes" hidden="true">
+					<Size x="16" y="16"/>
+					<Anchors>
+						<Anchor point="TOPRIGHT" x="-115" y="-33"/>
+					</Anchors>
+				</Texture>
+				<FontString parentKey="Size" inherits="GameFontHighlight" justifyH="RIGHT">
+					<Size x="44" y="16"/>
+					<Anchors>
+						<Anchor point="TOPRIGHT" x="-210" y="-9"/>
+					</Anchors>
+				</FontString>
+				<FontString parentKey="Title" inherits="GameFontNormal" justifyH="LEFT" wordwrap="false" maxLines="1">
+					<Size x="0" y="16"/>
+					<Anchors>
+						<Anchor point="TOPLEFT" x="14" y="-9"/>
+						<Anchor point="TOPRIGHT" relativeKey="$parent.Size" relativePoint="TOPLEFT" x="-6" y="0"/>
+					</Anchors>
+				</FontString>
+				<FontString parentKey="Line" inherits="GameFontHighlightSmall" justifyH="LEFT" wordwrap="false" maxLines="1">
+					<Size x="0" y="14"/>
+					<Anchors>
+						<Anchor point="BOTTOMLEFT" x="14" y="8"/>
+						<Anchor point="BOTTOMRIGHT" x="-114" y="8"/>
+					</Anchors>
+				</FontString>
+			</Layer>
+			<Layer level="HIGHLIGHT">
+				<Texture atlas="groupfinder-highlightbar-blue" alphaMode="ADD" alpha="0.4">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="3" y="-2"/>
+						<Anchor point="BOTTOMRIGHT" x="-3" y="0"/>
+					</Anchors>
+				</Texture>
+			</Layer>
+		</Layers>
+		<Frames>
+			<Button parentKey="Action" inherits="UIPanelButtonTemplate">
+				<Size x="96" y="24"/>
+				<Anchors>
+					<Anchor point="RIGHT" x="-10" y="-1"/>
+				</Anchors>
+				<NormalFont style="GameFontNormalSmall"/>
+				<HighlightFont style="GameFontHighlightSmall"/>
+				<DisabledFont style="GameFontDisableSmall"/>
+			</Button>
+			<Frame parentKey="New" inherits="NewFeatureLabelTemplate" scale="0.8"/>
+		</Frames>
+	</Button>
+</Ui>
