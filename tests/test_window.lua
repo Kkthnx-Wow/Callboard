@@ -13,7 +13,7 @@ local MIXIN_METHODS = {
 	SetElementFactory = true, SetDefaultText = true, SetSelectionText = true, EnableRegenerateOnResponse = true,
 	SetupMenu = true, GenerateMenu = true, SetIsDefaultCallback = true, SetDefaultCallback = true, ValidateResetState = true,
 }
-local known = {}
+local known = {} -- stays empty where the game is not installed, then names are only guessed
 local file = io.open(RESOURCES)
 if file then
 	for name in file:read("*a"):gmatch('"(%u%w+)"') do known[name] = true end
@@ -69,7 +69,7 @@ local function widget(game)
 	}
 	return setmetatable(w, { __index = function(_, name)
 		if own[name] then return own[name] end
-		if type(name) == "string" and name:match("^%u%l") and (known[name] or MIXIN_METHODS[name] or (not next(known) and name:match("^[SGCREULI]%l"))) then
+		if type(name) == "string" and name:match("^%u%l") and (known[name] or MIXIN_METHODS[name] or (not next(known) and (name:match("^[SGCREULI]%l") or name:match("^Highlight%u") or name:match("^Add%u")))) then
 			return function() end
 		end
 	end })
