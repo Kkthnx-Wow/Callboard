@@ -13,6 +13,7 @@
 ## Notes-zhTW: 最適合的隊伍排第一，原因也告訴你。隊伍搜尋器和聊天的訊息都在同一份清單，找隊伍或找隊員都方便。
 ## Author: Josh "Kkthnx" Russell
 ## X-License: All Rights Reserved
+## X-Curse-Project-ID: 1912687
 ## Version: 0.9.1
 ## Category: Kkthnx's AddOns
 ## Category-enUS: Kkthnx's AddOns
