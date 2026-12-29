@@ -25,9 +25,10 @@ local function Add(lists, name, func)
 	table.insert(lists[name], func)
 end
 
+-- An error in one module is reported, and the others still get the message.
 local function Run(list, ...)
 	for _, func in ipairs(list or {}) do
-		func(...)
+		securecallfunction(func, ...)
 	end
 end
 

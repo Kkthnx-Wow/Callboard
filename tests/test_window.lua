@@ -204,7 +204,7 @@ test("all three menus can be built and used", function()
 	eq(build(frame.Category)[1].isSelected(2), true)
 	ns.SetCharacter("allLevels", false)
 	local activities = build(frame.Activity)
-	eq(#activities, 2) -- the Deadmines do not fit level 58
+	eq({ #activities, activities[3].text }, { 3, "Nothing at your level. \"Show all levels\" adds 1." }) -- the Deadmines do not fit level 58
 	activities[1].select()
 	activities = build(frame.Activity)
 	eq({ activities[3].text, frame.Activity.selectionText() }, { "Deadmines (17-24)", "All levels" })
@@ -219,6 +219,35 @@ test("all three menus can be built and used", function()
 	eq(ns.Character("filters"), { needsMyRole = true, levelSpan = 5, languages = { frFR = true }, classes = { MAGE = true }, source = "chat", noMyClass = true, playstyles = { [2] = true } })
 	game.wait(0)
 	eq(frame.Filters:GetText(), "Filters (7)")
+end)
+test("without anything to choose the menu and the list say why, and opening asks the game for it", function()
+	local ns, game, frame = open_window({})
+	local asked = 0
+	local real = game.C_LFGList.GetAvailableCategories
+	game.C_LFGList.GetAvailableCategories = function() return {} end
+	game.C_LFGList.RequestAvailableActivities = function() asked = asked + 1 end
+	game.C_LFGInfo.CanPlayerUsePremadeGroup = function() return false, "Requires level 10" end
+	game.fire("LFG_LIST_SEARCH_RESULTS_RECEIVED") game.fire("LFG_LIST_AVAILABILITY_UPDATE")
+	ns.Window.Toggle() ns.Window.Open() game.wait(0)
+	local root = menu() frame.Category.build(frame.Category, root)
+	eq({ asked, #root.items, root.items[1].text, frame.Empty.Text:GetText() }, { 1, 1, "Requires level 10", "Requires level 10" })
+	eq({ frame.Activity:IsEnabled(), frame.Search:IsEnabled() }, { false, false })
+	game.C_LFGList.GetAvailableCategories = real
+	game.fire("LFG_LIST_AVAILABILITY_UPDATE") game.wait(0)
+	root = menu() frame.Category.build(frame.Category, root)
+	eq({ root.items[1].text, frame.Activity:IsEnabled() }, { "Dungeons", true })
+end)
+test("a window that could not be finished is built anew, not shown half empty", function()
+	local ns, game, frame = open_window({})
+	game.made.CallboardFrame = nil
+	setfenv(assert(loadfile(addon_file("Window"))), game)("Callboard", ns)
+	local real = game.ScrollUtil.InitScrollBoxListWithScrollBar
+	game.ScrollUtil.InitScrollBoxListWithScrollBar = function() error("broken") end
+	eq((pcall(ns.Window.Open)), false)
+	eq({ (pcall(ns.Window.Open)), ns.Window.IsOpen() }, { false, false })
+	game.ScrollUtil.InitScrollBoxListWithScrollBar = real
+	ns.Window.Open() game.wait(0)
+	eq({ ns.Window.IsOpen(), game.made.CallboardFrame.Status ~= nil }, { true, true })
 end)
 test("closing stops the ticker, and nothing draws while closed", function()
 	local ns, game, frame = open_window({ [1] = found("Ann Oak", 1, 3) })

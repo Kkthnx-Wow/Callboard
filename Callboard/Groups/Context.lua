@@ -144,8 +144,8 @@ local function QuestZones()
 	end
 	for _, id in ipairs(ns.Activities.InCategory(QUESTS)) do
 		local info = ns.Activities.Info(id)
-		if titles[info.name] or titles[info.fullName or ""] then
-			ids[id] = true
+		for zone in pairs(info.inside) do
+			ids[id] = ids[id] or titles[zone]
 		end
 	end
 	return ids
@@ -313,6 +313,10 @@ function Context.Search()
 	Changed()
 	return true
 end
+
+ns.On("SEARCH_LOST", function()
+	searchedFor = nil
+end)
 
 local function GroupChanged()
 	if not IsInRaid() then

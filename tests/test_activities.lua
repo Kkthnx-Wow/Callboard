@@ -77,3 +77,98 @@ test("the door of a mountain counts as the entrance, and the map's own name as i
 		{ "entrance", "there", "there", "there", "no" })
 	ALL[12], ALL[13] = nil, nil
 end)
+test("a zone the game calls by another name than its activity is still that zone", function()
+	ALL[868] = activity("Hinterlands", "Hinterlands", 38, 54, 0)
+	local a, game = load_with({ 868 })
+	game.C_Map.GetAreaInfo = function(id) return id == 47 and "The Hinterlands" or nil end
+	a.Refresh()
+	eq({ a.Nearness(868, "The Hinterlands"), a.Nearness(868, "Hinterlands"), a.Nearness(868, "Westfall") or "no" }, { "there", "there", "no" })
+	ALL[868] = activity("Mount Hyjal", "Hyjal", 55, 60, 0)
+	a.Refresh()
+	eq({ a.Info(868).inside["Mount Hyjal"], a.Info(868).inside.Hyjal }, { true, true })
+	ALL[868] = nil
+end)
+local function load_empty(categories)
+	local asked = 0
+	local ns, game = load_addon({ "Core", "Text", "Activities" }, { C_LFGList = {
+		GetAvailableCategories = function() return categories end, GetLfgCategoryInfo = function() return { name = "Dungeons" } end,
+		GetAvailableActivities = function() return { 7 } end, GetActivityInfoTable = function(id) return ALL[id] end,
+		RequestAvailableActivities = function() asked = asked + 1 end,
+	}, GetRealZoneText = function() return "" end })
+	return ns, game, function() return asked end
+end
+test("a list that is still empty at login is asked for, and is there when the answer comes", function()
+	local categories = {}
+	local ns, game, asked = load_empty(categories)
+	game.fire("PLAYER_LOGIN")
+	eq({ asked(), ns.Activities.WhyEmpty() }, { 1, "Blizzard's group finder is not loaded yet." })
+	categories[1] = 2
+	game.fire("LFG_LIST_AVAILABILITY_UPDATE")
+	eq({ asked(), #ns.Activities.Categories(), ns.Activities.WhyEmpty() or "full" }, { 1, 1, "full" })
+end)
+test("a list that is there is not asked for again, but every level may add to it", function()
+	local ns, game, asked = load_empty({ 2 })
+	game.fire("PLAYER_LOGIN") ns.Activities.Request()
+	eq(asked(), 0)
+	game.fire("PLAYER_LEVEL_UP", 20)
+	eq(asked(), 1)
+end)
+test("asking takes a list that came without news", function()
+	local categories = {}
+	local ns, game, asked = load_empty(categories)
+	game.fire("PLAYER_LOGIN")
+	categories[1] = 2
+	ns.Activities.Request()
+	eq({ asked(), #ns.Activities.Categories() }, { 1, 1 })
+end)
+test("who may not use the group finder reads the game's reason", function()
+	local ns, game = load_empty({})
+	game.C_LFGInfo.CanPlayerUsePremadeGroup = function() return false, "Requires level 10" end
+	game.fire("PLAYER_LOGIN")
+	eq(ns.Activities.WhyEmpty(), "Requires level 10")
+end)
+test("an error in one module does not keep the others from starting", function()
+	local ns, game = load_empty({ 2 })
+	game.allowErrors = true
+	local started = {}
+	ns.RegisterEvent("SOME_EVENT", function() error("broken") end)
+	ns.RegisterEvent("SOME_EVENT", function() started[#started + 1] = "event" end)
+	ns.On("SOME_MESSAGE", function() error("broken") end)
+	ns.On("SOME_MESSAGE", function() started[#started + 1] = "message" end)
+	game.fire("SOME_EVENT") ns.Fire("SOME_MESSAGE")
+	eq({ started, #game.errors }, { { "event", "message" }, 2 })
+end)
+test("names that are still blank are left out and asked for", function()
+	local ns, game, asked = load_empty({ 2 })
+	local name = ""
+	game.C_LFGList.GetLfgCategoryInfo = function() return { name = name } end
+	game.fire("PLAYER_LOGIN")
+	eq({ asked(), #ns.Activities.Categories() }, { 1, 0 })
+	name = "Dungeons"
+	game.C_LFGList.GetActivityInfoTable = function() return activity("", "", 17, 24) end
+	game.fire("LFG_LIST_AVAILABILITY_UPDATE")
+	eq(#ns.Activities.Categories(), 0)
+	game.C_LFGList.GetActivityInfoTable = function(id) return ALL[id] end
+	ns.Activities.Request()
+	eq({ asked(), #ns.Activities.Categories(), ns.Activities.HasCategory(2), ns.Activities.HasCategory(3) }, { 1, 1, true, false })
+end)
+test("one name that stays blank does not make every opening ask the game", function()
+	local ns, game, asked = load_empty({ 2 })
+	game.C_LFGList.GetAvailableActivities = function() return { 7, 99 } end
+	game.C_LFGList.GetActivityInfoTable = function(id) return id == 99 and activity("", "", 1, 2) or ALL[id] end
+	local told = 0
+	ns.On("ACTIVITIES_CHANGED", function() told = told + 1 end)
+	game.fire("PLAYER_LOGIN") ns.Activities.Request() ns.Activities.Request()
+	eq({ asked(), told, ns.Activities.InCategory(2) }, { 0, 1, { 7 } })
+	game.C_LFGList.GetActivityInfoTable = function(id) return ALL[id == 99 and 9 or id] end
+	ns.Activities.Request()
+	eq({ told, #ns.Activities.InCategory(2) }, { 2, 2 })
+end)
+test("an error while reading the list keeps the list from before", function()
+	local ns, game = load_empty({ 2 })
+	game.fire("PLAYER_LOGIN")
+	game.allowErrors = true
+	game.C_LFGList.GetActivityInfoTable = function() error("broken") end
+	game.fire("LFG_LIST_AVAILABILITY_UPDATE")
+	eq({ #ns.Activities.Categories(), ns.Activities.Info(7).name }, { 1, "Deadmines" })
+end)

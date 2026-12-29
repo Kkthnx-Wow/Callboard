@@ -69,6 +69,16 @@ function new_game(overrides)
 	env.UIErrorsFrame = { AddExternalErrorMessage = function(_, text) env.complaint = text end }
 	env.TANK, env.HEALER, env.DAMAGER, env.UNKNOWN = "Tank", "Healer", "Damage", "Unknown"
 	env.GetCurrentRegionName = function() return "EU" end
+	env.errors = {}
+	env.securecallfunction = function(func, ...)
+		local results = { pcall(func, ...) }
+		if not results[1] then
+			env.errors[#env.errors + 1] = tostring(results[2])
+			if not env.allowErrors then error(results[2], 0) end
+		end
+		return unpack(results, 2)
+	end
+	env.C_LFGInfo = { CanPlayerUsePremadeGroup = function() return true, "" end }
 	for name, value in pairs(overrides or {}) do env[name] = value end
 
 	function env.fire(event, ...)

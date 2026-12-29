@@ -284,6 +284,15 @@ local function StopWaiting()
 	pending = nil
 end
 
+local function Lost()
+	StopWaiting()
+	answeredAt = nil
+	ns.Fire("SEARCH_LOST")
+	if state ~= "locked" then
+		SetState("failed")
+	end
+end
+
 -- Only the same search before can tell what is new.
 local function MarkNew(entries)
 	local before = answered == wanted and seen or nil
@@ -355,12 +364,7 @@ function Listings.Search(categoryID, activityIDs, languages)
 		return false
 	end
 	pending, wanted = categoryID, SearchID(categoryID, activityIDs, languages)
-	timeout = C_Timer.NewTimer(ANSWER_TIMEOUT, function()
-		StopWaiting()
-		if state ~= "locked" then
-			SetState("failed")
-		end
-	end)
+	timeout = C_Timer.NewTimer(ANSWER_TIMEOUT, Lost)
 	SetState("searching")
 	C_LFGList.Search(categoryID, 0, 0, languages, false, nil, activityIDs)
 	if state == "refused" then
@@ -382,8 +386,9 @@ end)
 ns.RegisterEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED", function()
 	local categoryID = pending
 	StopWaiting()
-	if categoryID then
-		answeredAt = GetTime()
+	answeredAt = categoryID and GetTime() or nil
+	if not categoryID then
+		ns.Fire("SEARCH_LOST") -- another window's answer took the place of ours
 	end
 	if state == "locked" then
 		lastCategory, lastOwn, unread = categoryID, categoryID ~= nil, true
@@ -398,10 +403,7 @@ end)
 
 ns.RegisterEvent("LFG_LIST_SEARCH_FAILED", function()
 	if pending then
-		StopWaiting()
-		if state ~= "locked" then
-			SetState("failed")
-		end
+		Lost()
 	end
 end)
 

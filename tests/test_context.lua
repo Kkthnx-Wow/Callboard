@@ -86,6 +86,8 @@ test("search sends the picks, and stale means picks, category or language differ
 	eq(c.IsStale(), false)
 	c.TogglePick(8) eq(c.IsStale(), true)
 	c.TogglePick(8) eq(c.IsStale(), false)
+	ns.Fire("SEARCH_LOST") eq(c.IsStale(), true)
+	c.Search() eq(c.IsStale(), false)
 	c.ToggleLanguage("frFR") eq(c.IsStale(), true)
 end)
 test("a filter is saved, switched off without a trace, and all can be cleared", function()
@@ -176,7 +178,7 @@ test("a search for quests takes in the zones I have quests in, whatever their le
 	local log = { { title = "Westfall", isHeader = true }, { title = "Red Silk Bandanas" }, { title = "Winterspring", isHeader = true } }
 	game.C_QuestLog = { GetNumQuestLogEntries = function() return #log, 1 end, GetInfo = function(i) return log[i] end }
 	local zones = { [201] = "Durotar", [202] = "Westfall", [203] = "Silithus", [204] = "Red Silk Bandanas" }
-	ns.Activities = { InCategory = function(_, level) return level and { 201 } or { 201, 202, 203, 204 } end, Info = function(id) return { id = id, name = zones[id] } end }
+	ns.Activities = { InCategory = function(_, level) return level and { 201 } or { 201, 202, 203, 204 } end, Info = function(id) return { id = id, name = zones[id], inside = { [zones[id]] = true } } end }
 	c.SetCategory(116) c.Search()
 	eq(o.searched[2], { 201, 202 })
 	c.TogglePick(203) c.Search()
@@ -191,12 +193,12 @@ test("a language filter from before is dropped in the US, where nobody could tak
 	game.fire("PLAYER_LOGIN")
 	eq(ns.Character("filters").languages, nil)
 end)
-test("the list knows the zones of my quests, by either of their names", function()
+test("the list knows the zones of my quests, by any of their names", function()
 	local c, game, _, ns = setup()
-	local infos = { [201] = { name = "Durotar", fullName = "Durotar" }, [202] = { name = "Westfall", fullName = "Westfall" }, [203] = { name = "Hyjal", fullName = "Mount Hyjal" } }
+	local infos = { [201] = { inside = { Durotar = true } }, [202] = { inside = { Hinterlands = true, ["The Hinterlands"] = true } }, [203] = { inside = { Hyjal = true, ["Mount Hyjal"] = true } } }
 	ns.Activities.InCategory = function(category) return category == 116 and { 201, 202, 203 } or {} end
 	ns.Activities.Info = function(id) return infos[id] end
-	local titles = { "Westfall", "Mount Hyjal" }
+	local titles = { "The Hinterlands", "Mount Hyjal" }
 	game.C_QuestLog = { GetNumQuestLogEntries = function() return #titles, 0 end, GetInfo = function(i) return { isHeader = true, title = titles[i] } end }
 	eq(c.Build(1000).questZones, nil)
 	ns.SetCharacter("category", 116)

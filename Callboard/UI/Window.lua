@@ -26,6 +26,7 @@ local GATHER = 0.25
 local ROLES = { "tank", "healer", "dps" }
 
 local frame
+local isBuilt = false
 local shown = {} -- what the list holds, top to bottom
 local drawQueued, reorder, orderWaits = false, false, false
 local selected, scrollWaits -- the row an alert was about
@@ -95,21 +96,25 @@ local function IsOld()
 end
 
 local function UpdateSearchButton(context)
-	local canSearch = context.category ~= nil and Listings.CanSearch()
+	local canChoose = ns.Activities.HasCategory(context.category)
+	local canSearch = canChoose and Listings.CanSearch()
 	frame.Search:SetEnabled(canSearch)
 	if canSearch and (Context.IsStale() or IsOld()) then
 		frame.Search:LockHighlight()
 	else
 		frame.Search:UnlockHighlight()
 	end
-	frame.Activity:SetEnabled(context.category ~= nil)
+	frame.Activity:SetEnabled(canChoose)
 end
 
 local REMEDIES = { levels = L.SHOW_ALL_LEVELS, languages = L.SEARCH_LANGUAGES, filters = L.CLEAR_FILTERS }
 
 local function UpdateNotice(result, state, isEmpty)
 	local notice, remedy = Rows.Notice(result, state)
-	if notice == L.EMPTY_NONE and Context.IsStale() then
+	local problem = isEmpty and ns.Activities.WhyEmpty()
+	if problem then
+		notice, remedy = problem, nil
+	elseif notice == L.EMPTY_NONE and Context.IsStale() then
 		notice = L.EMPTY_READY -- what was searched is not what is chosen now
 	elseif notice == L.EMPTY_NONE and not Context.HasAllLanguages() then
 		notice, remedy = L.EMPTY_LANGUAGE, "languages"
@@ -595,6 +600,7 @@ end
 
 local function Build()
 	frame = CreateFrame("Frame", "CallboardFrame", UIParent, "PortraitFrameTemplate")
+	_G.CallboardFrame = frame -- so Escape closes this one, also after a failed first try
 	frame:Hide()
 	frame:SetFrameStrata("MEDIUM")
 	frame:SetToplevel(true)
@@ -622,6 +628,7 @@ local function Build()
 	frame:SetScript("OnShow", OnShow)
 	frame:SetScript("OnHide", OnHide)
 	table.insert(UISpecialFrames, "CallboardFrame") -- closes with Escape
+	isBuilt = true
 end
 
 -- Opening and closing
@@ -633,9 +640,10 @@ end
 -- Always called from a click or key press, so an old list may be searched again at once.
 -- With an id, that row is marked and scrolled to, and its section ("groups" or "players") unfolded.
 function Window.Open(id, section)
-	if not frame then
+	if not isBuilt then -- or an error stopped the last try halfway
 		Build()
 	end
+	ns.Activities.Request()
 	if frame:IsShown() then -- opened by an alert, which may have changed the category
 		FilterMenu.Rebuild(frame.Category)
 		FilterMenu.Rebuild(frame.Activity)

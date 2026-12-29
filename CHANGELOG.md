@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.2
+
+- Callboard asks the game for its list of activities when that list is empty at login or when you open the window.
+- If there's still nothing to choose, the menu and the list say why. If nothing fits your level, the activity menu says that too.
+- Search lights up again after a search fails, or when Blizzard's own window replaces your results.
+- A group that starts to fit during a fight alerts you when the fight is over.
+- The Hinterlands works like the other zones: your quests there count, and so do posts in its General channel.
+- An error in one part of Callboard no longer stops the other parts from loading.
+
 ## 0.9.1
 
 - Raid posts that mention loot council or a trial are read again, and so are Hyjal raids that also mention a quest.

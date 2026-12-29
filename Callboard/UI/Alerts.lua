@@ -22,6 +22,7 @@ local ICON_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local toasts -- our place in the game's stack of alerts
 local alertedAt = {} -- by person and activity
 local matched = {} -- which listings fitted when last seen
+local missed = {} -- listings that began to fit when no alert could show, by row, until the fight is over
 local gathered -- listings that began to fit, by row, until they are announced together
 
 -- Who deserves an alert
@@ -170,7 +171,7 @@ ns.On("SEARCH_ANSWERED", function(entries)
 	end
 	local now = GetTime()
 	local context = BuildContext(now)
-	matched = {}
+	matched, missed = {}, {}
 	for _, entry in ipairs(entries) do
 		matched[ns.Board.RowID(entry)] = Matches(entry, context)
 	end
@@ -182,6 +183,9 @@ local function AnnounceGathered()
 	for _, entry in pairs(gathered) do
 		if entry.source == "chat" or ns.Board.HasListing(entry.resultID) then
 			entries[#entries + 1] = entry
+			if entry.source ~= "chat" and IsQuiet() then
+				missed[ns.Board.RowID(entry)] = entry
+			end
 		end
 	end
 	gathered = nil
@@ -214,7 +218,20 @@ ns.On("LISTING_UPDATED", function(entry)
 	matched[id] = Matches(entry, context)
 	if gathered and gathered[id] then
 		gathered[id] = entry
+	elseif missed[id] then
+		missed[id] = matched[id] and entry or nil
 	elseif matched[id] and not before then
+		Gather(id, entry)
+	end
+end)
+
+ns.RegisterEvent("PLAYER_REGEN_ENABLED", function()
+	if IsQuiet() then
+		return
+	end
+	local waiting = missed
+	missed = {}
+	for id, entry in pairs(waiting) do
 		Gather(id, entry)
 	end
 end)

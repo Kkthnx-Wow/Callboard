@@ -578,7 +578,7 @@ end
 -- "Quests & Zones" has one activity for each zone.
 local function QuestActivity(zone)
 	for _, id in ipairs(ns.Activities.InCategory(QUESTS)) do
-		if ns.Activities.Info(id).fullName == zone then
+		if ns.Activities.Info(id).inside[zone] then
 			return id
 		end
 	end

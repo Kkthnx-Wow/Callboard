@@ -38,6 +38,10 @@ end
 function FilterMenu.SetupCategory(dropdown, onPicked)
 	dropdown:SetDefaultText(L.CATEGORY)
 	dropdown:SetupMenu(function(_, root)
+		local problem = ns.Activities.WhyEmpty()
+		if problem then
+			root:CreateTitle(problem)
+		end
 		for _, category in ipairs(ns.Activities.Categories()) do
 			root:CreateRadio(category.name, function(id)
 				return ns.Character("category") == id
@@ -83,12 +87,18 @@ function FilterMenu.SetupActivities(dropdown)
 			return next(Context.Picks()) ~= nil
 		end)
 		root:CreateDivider()
-		for _, id in ipairs(ns.Activities.InCategory(ns.Character("category"))) do
+		local ids, hidden = ns.Activities.InCategory(ns.Character("category")), 0
+		for _, id in ipairs(ids) do
 			if picks[id] or ns.Character("allLevels") or ns.Activities.FitsLevel(id, level) then
 				root:CreateCheckbox(ns.Rows.ActivityLabel(ns.Activities.Info(id)), function(pick)
 					return Context.Picks()[pick] == true
 				end, Context.TogglePick, id)
+			else
+				hidden = hidden + 1
 			end
+		end
+		if hidden > 0 and hidden == #ids then
+			root:CreateTitle(L.EMPTY_LEVELS:format(hidden))
 		end
 	end)
 end

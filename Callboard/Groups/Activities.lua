@@ -13,6 +13,7 @@ local Activities = {}
 ns.Activities = Activities
 
 local categories, byCategory, byID = {}, {}, {}
+local missing = -1 -- names that were still blank, or -1 without a list
 
 -- Dungeon or raid map ID = map IDs of the zones its entrance is in.
 -- Sources: game files of 1.60.1, Blizzard's news and thott.bot. Unsettled ones are left out.
@@ -43,6 +44,8 @@ local ENTRANCE_AREAS = {
 }
 -- Area IDs of insides whose name differs from their map's: The Stockade, The Deadmines, Ahn'Qiraj.
 local INSIDE_AREAS = { [34] = 717, [36] = 1581, [531] = 3428 }
+-- Activity ID = area ID, where the two names differ: "Hinterlands" is about The Hinterlands.
+local ZONE_AREAS = { [868] = 47 }
 
 -- Stored as names, because the game gives a player's location only by name.
 local function AddArea(zones, areaID)
@@ -53,13 +56,16 @@ local function AddArea(zones, areaID)
 	return zones
 end
 
-local function InsideZones(info)
+local function InsideZones(id, info)
 	local zones = { [info.fullName] = true }
+	if info.shortName ~= "" then
+		zones[info.shortName] = true
+	end
 	local mapName = ENTRANCES[info.mapID] and GetRealZoneText(info.mapID) or ""
 	if mapName ~= "" then
 		zones[mapName] = true
 	end
-	return AddArea(zones, INSIDE_AREAS[info.mapID])
+	return AddArea(zones, ZONE_AREAS[id] or INSIDE_AREAS[info.mapID])
 end
 
 local function EntranceZones(mapID)
@@ -73,8 +79,7 @@ local function EntranceZones(mapID)
 	return AddArea(zones, ENTRANCE_AREAS[mapID])
 end
 
-function Activities.LowLevelFirst(a, b)
-	a, b = byID[a], byID[b]
+local function IsBefore(a, b)
 	if a.minLevel ~= b.minLevel then
 		return a.minLevel < b.minLevel
 	end
@@ -84,31 +89,73 @@ function Activities.LowLevelFirst(a, b)
 	return a.id < b.id
 end
 
-function Activities.Refresh()
-	categories, byCategory, byID = {}, {}, {}
+function Activities.LowLevelFirst(a, b)
+	return IsBefore(byID[a], byID[b])
+end
+
+local function Read()
+	local newCategories, idsOf, infos, blanks = {}, {}, {}, 0
 	for _, categoryID in ipairs(C_LFGList.GetAvailableCategories() or {}) do
 		local category = C_LFGList.GetLfgCategoryInfo(categoryID)
+		if category and category.name == "" then
+			category, blanks = nil, blanks + 1
+		end
 		local ids = {}
 		for _, id in ipairs(category and C_LFGList.GetAvailableActivities(categoryID) or {}) do
 			local info = C_LFGList.GetActivityInfoTable(id)
-			if info then
-				byID[id] = {
+			if info and info.fullName == "" then
+				blanks = blanks + 1
+			elseif info then
+				infos[id] = {
 					id = id, category = categoryID, mapID = info.mapID,
 					name = info.shortName ~= "" and info.shortName or info.fullName, fullName = info.fullName,
 					minLevel = info.minLevelSuggestion, maxLevel = info.maxLevelSuggestion,
 					maxMembers = info.maxNumPlayers > 0 and info.maxNumPlayers or nil, -- 0 means no limit
-					inside = InsideZones(info), entrances = EntranceZones(info.mapID),
+					inside = InsideZones(id, info), entrances = EntranceZones(info.mapID),
 				}
 				ids[#ids + 1] = id
 			end
 		end
 		if #ids > 0 then
-			table.sort(ids, Activities.LowLevelFirst)
-			byCategory[categoryID] = ids
-			categories[#categories + 1] = { id = categoryID, name = category.name }
+			table.sort(ids, function(a, b) return IsBefore(infos[a], infos[b]) end)
+			idsOf[categoryID] = ids
+			newCategories[#newCategories + 1] = { id = categoryID, name = category.name }
 		end
 	end
+	categories, byCategory, byID = newCategories, idsOf, infos
+	missing = #categories > 0 and blanks or -1
+end
+
+function Activities.Refresh()
+	Read()
 	ns.Fire("ACTIVITIES_CHANGED")
+end
+
+-- The game sends its list when asked, and only sometimes by itself.
+function Activities.Request()
+	local before = missing
+	if before ~= 0 then
+		Read()
+	end
+	if missing ~= before then
+		ns.Fire("ACTIVITIES_CHANGED")
+	end
+	if #categories == 0 then
+		C_LFGList.RequestAvailableActivities()
+	end
+end
+
+-- Why there is nothing to choose, or nil. A silenced or restricted player gets the game's own reason.
+function Activities.WhyEmpty()
+	if #categories > 0 then
+		return nil
+	end
+	local canUse, reason = C_LFGInfo.CanPlayerUsePremadeGroup()
+	return not canUse and reason ~= "" and reason or ns.L.LIST_NOT_READY
+end
+
+function Activities.HasCategory(id)
+	return byCategory[id] ~= nil
 end
 
 function Activities.Categories()
@@ -134,7 +181,7 @@ function Activities.Nearness(id, zone)
 	if not info then
 		return nil
 	end
-	return (info.inside[zone] or zone == info.name) and "there" or info.entrances[zone] and "entrance" or nil
+	return info.inside[zone] and "there" or info.entrances[zone] and "entrance" or nil
 end
 
 -- Without a level: every activity of the category.
@@ -148,5 +195,8 @@ function Activities.InCategory(categoryID, level)
 	return ids
 end
 
-ns.RegisterEvent("PLAYER_LOGIN", Activities.Refresh)
+ns.RegisterEvent("PLAYER_LOGIN", Activities.Request)
+ns.RegisterEvent("PLAYER_LEVEL_UP", function()
+	C_LFGList.RequestAvailableActivities()
+end)
 ns.RegisterEvent("LFG_LIST_AVAILABILITY_UPDATE", Activities.Refresh)

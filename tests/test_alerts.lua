@@ -144,6 +144,32 @@ test("a listing that starts to match alerts, one that matched before does not", 
 	ns.Fire("LISTING_UPDATED", group("Bob")) game.wait(1)
 	eq(#o.toasts, 2)
 end)
+test("a listing that starts to match in combat alerts when the fight is over, if it still fits", function()
+	local full = { tank = true, healer = false, dps = false }
+	local o, ns, game = setup({ combat = true })
+	o.found(group("Ann", 7, full), group("Bob", 7, full))
+	ns.Fire("LISTING_UPDATED", group("Ann")) ns.Fire("LISTING_UPDATED", group("Bob")) game.wait(5)
+	ns.Fire("LISTING_UPDATED", group("Bob", 7, full)) game.wait(5)
+	eq(#o.toasts, 0)
+	o.combat = false
+	game.fire("PLAYER_REGEN_ENABLED") game.wait(5)
+	eq(#o.toasts, 1)
+	game.fire("PLAYER_REGEN_ENABLED") ns.Fire("LISTING_UPDATED", group("Ann")) game.wait(5)
+	eq(#o.toasts, 1)
+end)
+test("a fight that begins while listings are gathered only delays the alert, also through an instance", function()
+	local o, ns, game = setup()
+	o.found(group("Ann", 7, { tank = true, healer = false, dps = false }))
+	ns.Fire("LISTING_UPDATED", group("Ann"))
+	o.combat = true game.wait(5)
+	eq(#o.toasts, 0)
+	o.combat, o.instance = false, true
+	game.fire("PLAYER_REGEN_ENABLED") game.wait(5)
+	eq(#o.toasts, 0)
+	o.instance = false
+	game.fire("PLAYER_REGEN_ENABLED") game.wait(5)
+	eq(#o.toasts, 1)
+end)
 test("only our own search alerts", function()
 	local o, ns, game = setup({ results = { 1 } })
 	ns.Listings.Read = function() return group("Ann") end
