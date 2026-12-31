@@ -112,6 +112,12 @@ local counts, countedAt
 local function CountOf(index)
 	local now = GetTime()
 	if countedAt ~= now then
+		for _, choice in ipairs(choices) do
+			if choice[1] == "hasClasses" then -- a group needs all that are ticked, so this one counts with them
+				choice[2] = CopyTable(ns.Character("filters").hasClasses or {})
+				choice[2][choice.class] = true
+			end
+		end
 		counts, countedAt = ns.Board.Counts(Context.Build(now), ns.Character("filters"), choices), now
 	end
 	return counts[index]
@@ -122,10 +128,10 @@ ns.On("CONTEXT_CHANGED", function()
 end)
 
 -- kind: the filter is about groups or about players only, so only they are counted.
--- A class counts alone, also while others are ticked.
-local function AddCount(line, text, key, value, kind)
+-- A player's class counts alone, also while others are ticked.
+local function AddCount(line, text, key, value, kind, class)
 	local index = #choices + 1
-	choices[index] = { key, value, kind }
+	choices[index] = { key, value, kind, class = class }
 	line:AddInitializer(function(button)
 		local count = CountOf(index)
 		if count then
@@ -149,15 +155,19 @@ local function AddLevels(root)
 	end
 end
 
-local function AddClasses(root)
-	local menu = root:CreateButton(L.PLAYER_CLASS)
+-- key: "classes" for players, "hasClasses" for who is in a group.
+local function AddClasses(root, name, key, onToggle, kind)
+	local menu = root:CreateButton(name)
+	if key == "hasClasses" then
+		menu:CreateTitle(L.GROUP_CLASSES_NOTE)
+	end
 	for _, class in ipairs(CLASS_SORT_ORDER) do
 		local text = ns.Rows.WithClass(LOCALIZED_CLASS_NAMES_MALE[class] or class, class)
-		local line = menu:CreateCheckbox(text, function(key)
-			local classes = ns.Character("filters").classes
-			return classes ~= nil and classes[key] == true
-		end, Context.ToggleClass, class)
-		AddCount(line, text, "classes", { [class] = true }, "player")
+		local line = menu:CreateCheckbox(text, function(ticked)
+			local classes = ns.Character("filters")[key]
+			return classes ~= nil and classes[ticked] == true
+		end, onToggle, class)
+		AddCount(line, text, key, { [class] = true }, kind, class)
 	end
 end
 
@@ -220,7 +230,8 @@ function FilterMenu.SetupFilters(dropdown)
 		end
 		root:CreateDivider()
 		AddLevels(root)
-		AddClasses(root)
+		AddClasses(root, L.PLAYER_CLASS, "classes", Context.ToggleClass, "player")
+		AddClasses(root, L.GROUP_CLASSES, "hasClasses", Context.ToggleGroupClass, "group")
 		AddPlaystyles(root)
 		AddSources(root)
 		AddLanguages(root)

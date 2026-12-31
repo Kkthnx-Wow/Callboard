@@ -17,6 +17,7 @@ local REPEAT_AFTER = 600
 local MOST_TOASTS = 3 -- more from one search become a single toast with their number
 local MOST_SHOWN, MOST_WAITING = 2, 4
 local GATHER_FOR = 1 -- seconds; the names of a search come in one by one
+local SHOWN_FOR = 7 -- seconds; the game's own four are short for reading and deciding
 local ICON_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 
 local toasts -- our place in the game's stack of alerts
@@ -33,8 +34,20 @@ local function BuildContext(now)
 	return context
 end
 
+-- Whom a leader needs depends on the size of the group, so on what the entry is about and not on the open category.
+local function AimAt(entry, context)
+	for _, id in ipairs(context.leading and entry.activities or {}) do
+		local info = context.picks[id] and ns.Activities.Info(id)
+		if info then
+			context.needs = ns.Context.Needs(info.category)
+			return
+		end
+	end
+end
+
 -- Without a name nobody can be asked yet, nor recognized as hidden or announced before.
 local function Matches(entry, context)
+	AimAt(entry, context)
 	return entry.name ~= nil and ns.Board.Matches(entry, context, ns.Character("filters"))
 end
 
@@ -101,11 +114,34 @@ local function OnClick(toast, mouseButton)
 		return
 	end
 	local data = toast.data
+	GameTooltip:Hide()
 	toast:Hide()
 	if data.category and data.category ~= ns.Character("category") then
 		ns.Context.SetCategory(data.category)
 	end
 	ns.Window.Open(data.id, data.section)
+end
+
+-- Everything there is to say, because the toast cuts its lines at the end. Pointing at it also keeps it there.
+local function OnEnter(toast)
+	AlertFrame_PauseOutAnimation(toast)
+	local data = toast.data
+	GameTooltip:SetOwner(toast, "ANCHOR_RIGHT")
+	GameTooltip_SetTitle(GameTooltip, data.title)
+	if data.who then
+		GameTooltip_AddHighlightLine(GameTooltip, data.who)
+		GameTooltip_AddHighlightLine(GameTooltip, data.reasons)
+	end
+	if data.words then
+		GameTooltip_AddNormalLine(GameTooltip, L.QUOTE:format(data.words))
+	end
+	GameTooltip_AddInstructionLine(GameTooltip, L.ALERT_CLICKS)
+	GameTooltip:Show()
+end
+
+local function OnLeave(toast)
+	GameTooltip:Hide()
+	AlertFrame_ResumeOutAnimation(toast)
 end
 
 -- Also runs for toasts that had to wait, so it asks again whether this is a good time.
@@ -117,8 +153,14 @@ local function SetUp(toast, data)
 	toast.Icon:SetMask(ICON_MASK)
 	toast.Icon:SetTexture(ns.ICON)
 	toast.Title:SetText(data.title)
-	toast.Name:SetText(data.text)
+	toast.Name:SetText(data.who or "")
+	toast.Count:SetText(data.size or "")
+	toast.Why:SetText(data.why or "")
+	toast.Tip:SetText(data.tip or "")
+	AlertFrame_SetDuration(toast, SHOWN_FOR)
 	toast:SetScript("OnClick", OnClick)
+	toast:SetScript("OnEnter", OnEnter)
+	toast:SetScript("OnLeave", OnLeave)
 end
 
 -- Joins the game's stack only once alerts are on, so nobody else has our frames in it.
@@ -128,13 +170,26 @@ local function Register()
 	end
 end
 
+-- Every alert fits the player's level, so saying it only takes room, unless all levels are shown or nothing else is known.
+local function Shorten(reasons)
+	local short = {}
+	for _, reason in ipairs(reasons) do
+		if ns.Character("allLevels") or (reason ~= L.YOUR_LEVEL and reason ~= L.RIGHT_LEVEL) then
+			short[#short + 1] = reason
+		end
+	end
+	return table.concat(short[1] and short or reasons, L.SEPARATOR)
+end
+
 local function Describe(found, context, now)
 	local entry, info = found.entry, ns.Activities.Info(found.activity)
 	local shown = entry.source == "chat" and ns.Board.ShownAs(entry) or entry
 	local text = ns.Rows.Text(entry, {}, now)
-	local reasons = table.concat(ns.Board.Reasons(entry, context), L.SEPARATOR)
+	AimAt(entry, context)
+	local reasons = ns.Board.Reasons(entry, context)
 	return {
-		title = info and info.name or text.title, text = ns.Rows.WithClass(text.name, entry.class) .. "\n" .. reasons,
+		title = info and info.name or text.title, who = ns.Rows.WithClass(text.name, entry.class), size = ns.Rows.Size(entry),
+		why = Shorten(reasons), reasons = table.concat(reasons, L.SEPARATOR), words = text.words,
 		name = entry.name, category = info and info.category, id = ns.Board.RowID(shown), section = shown.kind == "player" and "players" or "groups",
 	}
 end
@@ -143,7 +198,7 @@ local function Show(found, context, now)
 	if found.count then
 		local info = ns.Activities.Info(found.activity)
 		toasts:AddAlert({
-			title = L.NEW_MATCHES:format(found.count), text = L.NEW_MATCHES_TIP, category = info and info.category,
+			title = L.NEW_MATCHES:format(found.count), tip = L.NEW_MATCHES_TIP, category = info and info.category,
 		})
 	end
 	for _, one in ipairs(found) do
@@ -181,7 +236,7 @@ end)
 local function AnnounceGathered()
 	local entries = {}
 	for _, entry in pairs(gathered) do
-		if entry.source == "chat" or ns.Board.HasListing(entry.resultID) then
+		if entry.source == "chat" or ns.Board.IsListed(entry) then
 			entries[#entries + 1] = entry
 			if entry.source ~= "chat" and IsQuiet() then
 				missed[ns.Board.RowID(entry)] = entry

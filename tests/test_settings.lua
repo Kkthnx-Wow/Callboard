@@ -10,6 +10,7 @@
 local function setup(options)
 	local o = options or {}
 	local page = { settings = {}, buttons = {}, errors = {} }
+	local function depend(line, parent, isOn) line.parent, line.isOn = parent.variable, isOn end
 	local ns, game = load_addon({ "Core", "Text", "Data", "Settings" }, {
 		CallboardDB = o.account,
 		InCombatLockdown = function() return o.combat or false end,
@@ -18,7 +19,7 @@ local function setup(options)
 		CreateSettingsListSectionHeaderInitializer = function(name) return { header = name } end,
 		CreateSettingsButtonInitializer = function(name, text, click, tip, searchable)
 			assert(searchable ~= nil)
-			return { name = name, text = text, click = click, tip = tip }
+			return { name = name, text = text, click = click, tip = tip, SetParentInitializer = depend }
 		end,
 		Settings = {
 			RegisterVerticalLayoutCategory = function(name)
@@ -31,7 +32,16 @@ local function setup(options)
 				assert(type(default) == kind and type(name) == "string")
 				return { variable = variable, default = default, get = get, set = set }
 			end,
-			CreateCheckbox = function(_, setting) page.settings[#page.settings + 1] = setting end,
+			CreateCheckbox = function(_, setting)
+				page.settings[#page.settings + 1] = setting
+				setting.SetParentInitializer = depend
+				return setting
+			end,
+			CreateControlTextContainer = function()
+				local data = {}
+				return { Add = function(_, value, label) data[#data + 1] = { value = value, label = label } end, GetData = function() return data end }
+			end,
+			CreateDropdown = function(_, setting, options) page.dropdown = { setting = setting, options = options() } end,
 			RegisterAddOnCategory = function() page.registered = true end,
 			OpenToCategory = function(id) page.opened = id end,
 		},
@@ -57,6 +67,16 @@ test("every setting on the page names a key in Data, and keeps what is set", fun
 		setting.set(not setting.default)
 		eq({ setting.get(), ns.Account(key) }, { not setting.default, not setting.default })
 	end
+end)
+test("what needs another setting is greyed while that one is off", function()
+	local page, ns = setup()
+	local found = {}
+	for _, list in ipairs({ page.settings, page.buttons }) do
+		for _, line in ipairs(list) do if line.parent then found[line.variable or line.name] = line end end
+	end
+	eq({ found.Callboard_alertSound.parent, found.Callboard_alertFlash.parent, found["Message when you invite"].parent }, { "Callboard_alerts", "Callboard_alerts", "Callboard_inviteWhisper" })
+	ns.SetAccount("alerts", false) eq(found.Callboard_alertSound.isOn(), false)
+	ns.SetAccount("alerts", true) eq(found.Callboard_alertSound.isOn(), true)
 end)
 test("a changed setting is announced", function()
 	local page, ns = setup()
@@ -119,6 +139,15 @@ test("the alert, seller and class settings are on the page", function()
 	local names = {}
 	for _, setting in ipairs(page.settings) do names[setting.variable] = true end
 	eq({ names.Callboard_alerts, names.Callboard_alertSound, names.Callboard_alertFlash, names.Callboard_hideSellers, names.Callboard_showClasses }, { true, true, true, true, true })
+end)
+test("gear in whispers is off, and can be chosen", function()
+	local page, ns = setup()
+	local texts = {}
+	for i, option in ipairs(page.dropdown.options) do texts[i] = option.value .. "=" .. option.label end
+	eq(texts, { "off=Off", "score=GearScore", "level=Item level", "both=Both" })
+	eq(page.dropdown.setting.get(), "off")
+	page.dropdown.setting.set("both")
+	eq(ns.Account("gearInWhispers"), "both")
 end)
 test("reading chat can be switched off on the page", function()
 	local page, ns = setup()

@@ -14,7 +14,7 @@
 ## Author: Josh "Kkthnx" Russell
 ## X-License: All Rights Reserved
 ## X-Curse-Project-ID: 1912687
-## Version: 0.9.2
+## Version: 0.10.0
 ## Category: Kkthnx's AddOns
 ## Category-enUS: Kkthnx's AddOns
 ## IconTexture: Interface\AddOns\Callboard\Media\Icon
@@ -48,6 +48,7 @@ Core/Data.lua
 Groups/People.lua
 Groups/Activities.lua
 Groups/Access.lua
+Groups/Gear.lua
 Groups/Board.lua
 Groups/Listings.lua
 Groups/Context.lua

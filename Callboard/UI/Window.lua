@@ -14,7 +14,7 @@ local Contacts, RowMenu, Prompt = ns.Contacts, ns.RowMenu, ns.Prompt
 local Window = {}
 ns.Window = Window
 
-local WIDTH, HEIGHT, MIN_WIDTH, MIN_HEIGHT, MAX_WIDTH, MAX_HEIGHT = 458, 535, 420, 360, 800, 1000
+local WIDTH, HEIGHT, MIN_WIDTH, MIN_HEIGHT, MAX_WIDTH, MAX_HEIGHT = 458, 535, 440, 360, 800, 1000
 local WIDE = 560 -- from here on a row has room for the classes of a group
 local TITLE_HEIGHT, LIST_TOP, LIST_BOTTOM = 21, 106, 36
 local MARGIN, GAP = 12, 10
@@ -23,6 +23,7 @@ local TICK = 5
 local SEARCH_AGAIN_AFTER = 60
 local OLD_AFTER = 180
 local GATHER = 0.25
+local SETTINGS_ATLAS = "questlog-icon-setting"
 local ROLES = { "tank", "healer", "dps" }
 
 local frame
@@ -126,7 +127,7 @@ local function UpdateNotice(result, state, isEmpty)
 	frame.Empty.Clear:SetEnabled(remedy ~= "languages" or Listings.CanSearch())
 	frame.Empty.Clear:SetText(REMEDIES[remedy or "filters"])
 	frame.Empty.Spinner:SetShown(state == "searching")
-	local age = Listings.Age(GetTime())
+	local age = result.listingState == "ready" and Listings.Age(GetTime()) -- another category's search says nothing here
 	if notice and not isEmpty then
 		frame.Status:SetText(notice)
 	else
@@ -137,7 +138,7 @@ end
 local function CanListYourself()
 	if InCombatLockdown() then
 		return false, L.NOT_IN_COMBAT
-	elseif not LFGVanilla_ShowFrame then
+	elseif not LFGParentFrame then
 		return false, L.LIST_NOT_READY
 	end
 	return true
@@ -162,12 +163,30 @@ local function HasRows(items)
 	return false
 end
 
+-- A post gets another row when a search finds its writer's listing. The mark goes along.
+local function FollowSelected(items)
+	for _, item in ipairs(items) do
+		if item.id == selected then
+			return
+		end
+	end
+	for _, item in ipairs(items) do
+		if item.entry and item.entry.source == "both" and item.entry.name == selected then
+			selected = item.id
+			return
+		end
+	end
+end
+
 local function DrawNow()
 	local now, state = GetTime(), Listings.State()
 	local context = Context.Build(now)
 	local isRecentFolded = Rows.IsFolded("recent", ns.Character("collapsed"))
 	local result = ns.Board.Build(context, ns.Character("filters"), now, isRecentFolded)
 	local items = Rows.Items(result, context.leading, ns.Character("collapsed"))
+	if selected then
+		FollowSelected(items)
+	end
 	Place(items)
 	UpdateRoles(context)
 	UpdateSearchButton(context)
@@ -177,6 +196,8 @@ local function DrawNow()
 	local left, filters = frame.Level:GetLeft(), frame.Filters:GetLeft() -- long words can push them together
 	frame.Level:SetShown(not left or not filters or left + frame.Level:GetStringWidth() + 4 <= filters)
 	frame.Alerts:SetChecked(ns.Account("alerts"))
+	local isIdle = ns.Account("alerts") and not next(Context.AllPicks()) -- ticked, but with nothing to watch
+	frame.AlertsLabel:SetFontObject(isIdle and "GameFontDisableSmall" or "GameFontHighlightSmall")
 	ScrollToSelected(state)
 	return #items
 end
@@ -237,7 +258,7 @@ end
 
 local function RestorePlace()
 	local place = ns.Account("window")
-	frame:SetSize(place.width or WIDTH, place.height or HEIGHT)
+	frame:SetSize(math.max(place.width or WIDTH, MIN_WIDTH), place.height or HEIGHT)
 	frame:ClearAllPoints()
 	if place.left and place.top then
 		frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", place.left, place.top)
@@ -270,6 +291,27 @@ local function BuildArt()
 	border:SetAtlas("common-insideframe")
 	border:SetAllPoints()
 	frame.Inset = inset
+end
+
+-- The frame's border lies above plain children, so the button stands as high as the close button.
+local function BuildSettingsButton()
+	local button = CreateFrame("Button", nil, frame)
+	button:SetSize(16, 16)
+	button:SetPoint("RIGHT", frame.CloseButton, "LEFT", -2, 0)
+	button:SetFrameLevel(frame.CloseButton:GetFrameLevel())
+	button:SetNormalAtlas(SETTINGS_ATLAS)
+	button:SetHighlightAtlas(SETTINGS_ATLAS, "ADD")
+	button:SetScript("OnClick", function()
+		HideTip()
+		ns.OpenSettings()
+	end)
+	button:SetScript("OnEnter", function()
+		GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+		GameTooltip_SetTitle(GameTooltip, L.SETTINGS)
+		GameTooltip:Show()
+	end)
+	button:SetScript("OnLeave", HideTip)
+	frame.Settings = button
 end
 
 local SEARCH_TIPS = { searching = L.EMPTY_SEARCHING, locked = L.EMPTY_LOCKED }
@@ -493,7 +535,7 @@ local function BuildAlertsBox()
 		ShowTip(box, L.ALERTS, next(Context.AllPicks()) and L.ALERTS_TIP or L.ALERTS_NEED_PICKS)
 	end)
 	box:SetScript("OnLeave", HideTip)
-	frame.Alerts = box
+	frame.Alerts, frame.AlertsLabel = box, label
 	return label
 end
 
@@ -509,9 +551,15 @@ local function PostIn(channelID, channelName)
 	end, POST_NOTE_HEIGHT)
 end
 
+-- Only opens the window, which Blizzard's own code then does. Choosing its tab for the player would run
+-- the listing page as ours, and the game would block Update there afterwards.
 local function OpenListing()
-	if CanListYourself() then
-		LFGVanilla_ShowFrame(1)
+	if not CanListYourself() then
+		return
+	end
+	ShowUIPanel(LFGParentFrame)
+	if not LFGListingFrame:IsShown() then
+		UIErrorsFrame:AddExternalWarningMessage(L.CHOOSE_LISTING_TAB)
 	end
 end
 
@@ -620,6 +668,7 @@ local function Build()
 	end)
 	RestorePlace()
 	BuildArt()
+	BuildSettingsButton()
 	BuildSearchRow()
 	BuildRoleRow()
 	BuildList()
@@ -657,7 +706,8 @@ function Window.Open(id, section)
 		QueueNewOrder()
 	end
 	local age = Listings.Age(GetTime())
-	if (not age or age > SEARCH_AGAIN_AFTER) and not Listings.WasRefused() then
+	local isOld = not age or age > SEARCH_AGAIN_AFTER or not ns.Board.IsSearched(ns.Character("category"))
+	if isOld and not Listings.WasRefused() then
 		Context.Search()
 	end
 end

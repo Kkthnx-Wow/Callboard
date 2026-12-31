@@ -215,6 +215,7 @@ local function Rank(entry, context, rank)
 	rank.others = others and L.NEEDS:format(others) or nil
 	rank.role, rank.known, rank.tie = role, known, Board.RowID(entry)
 	rank.first = Board.First(entry, context, focus)
+	rank.gear, rank.hasGear = ns.Gear.Reason(entry)
 	rank.key, rank.lacks, rank.saved = nil, nil, nil
 	for _, id in ipairs(entry.kind == "group" and entry.activities or {}) do
 		if Matters(id, focus, context) then
@@ -245,6 +246,7 @@ local function ReasonsFrom(entry, rank, reasons)
 		reasons[#reasons + 1] = isPlayer and word or L.NEEDS:format(word)
 	end
 	reasons[#reasons + 1] = rank.others
+	reasons[#reasons + 1] = rank.gear
 	if rank[3] == QUEST then
 		reasons[#reasons + 1] = L.YOUR_QUEST
 	elseif rank[3] == YES then
@@ -292,6 +294,16 @@ function Board.HasListing(resultID)
 	return listings[resultID] ~= nil
 end
 
+-- After another search the same number can mean another group.
+function Board.IsListed(entry)
+	local listing = listings[entry.resultID]
+	return listing ~= nil and Board.RowID(listing) == Board.RowID(entry)
+end
+
+function Board.IsSearched(categoryID)
+	return searched and searchedCategory == categoryID
+end
+
 -- The game gives ages in whole seconds, so reading a listing again would shift its time and its row.
 function Board.UpdateListing(entry)
 	local old = listings[entry.resultID]
@@ -323,14 +335,16 @@ local function DropOld(entries, now)
 	return dropped
 end
 
+-- Returns whether it was kept.
 function Board.AddChat(entry)
 	DropOld(chats, entry.at)
 	local before = chats[entry.name]
 	if entry.isQuest and before and not before.isQuest then
-		return -- a dungeon or raid is the bigger wish
+		return false -- a dungeon or raid is the bigger wish
 	end
 	chats[entry.name] = entry
 	ns.Fire("BOARD_CHANGED")
+	return true
 end
 
 -- What someone wrote joins the row they have. With standsAlone they get one without having any.
@@ -340,6 +354,7 @@ function Board.AddWhisper(entry, standsAlone)
 	entry.standsAlone = standsAlone or (before and before.standsAlone) or false
 	if before then
 		entry.roles = entry.roles or before.roles
+		entry.gear = entry.gear or before.gear
 		if #entry.activities == 0 then
 			entry.activities = before.activities
 		end
@@ -366,7 +381,7 @@ local SWITCHES = { "needsMyRole", "hasTank", "hasHealer", "noBosses", "friendsOn
 
 function Board.ActiveFilters(filters)
 	local count = 0
-	for _, key in ipairs({ "languages", "classes", "playstyles" }) do
+	for _, key in ipairs({ "languages", "classes", "hasClasses", "playstyles" }) do
 		if filters[key] and next(filters[key]) then
 			count = count + 1
 		end
@@ -392,6 +407,23 @@ local function HasMyClass(entry, context)
 	return listing.hasMyClass
 end
 
+-- Is one of these classes missing? A group with someone unreadable may have it.
+local function LacksClass(entry, classes)
+	local listing = listings[entry.resultID]
+	if not listing then
+		return false
+	end
+	if not listing.classes then
+		listing.classes, listing.hasUnknownClass = ns.Listings.Classes(listing)
+	end
+	for class in pairs(classes) do
+		if not listing.classes[class] then
+			return not listing.hasUnknownClass
+		end
+	end
+	return false
+end
+
 local function IsWrongClass(entry, classes)
 	return entry.kind == "player" and entry.class and next(classes) and not classes[entry.class]
 end
@@ -410,6 +442,7 @@ local function Passes(entry, rank, filters, context)
 	if filters.classes and IsWrongClass(entry, filters.classes) then return false end
 	if filters.playstyles and not entry.whisper and IsWrongPlaystyle(entry, filters.playstyles) then return false end
 	if filters.noMyClass and entry.kind == "group" and HasMyClass(entry, context) then return false end
+	if filters.hasClasses and entry.kind == "group" and LacksClass(entry, filters.hasClasses) then return false end
 	if filters.welcomesNew and not entry.whisper and not entry.welcomesNew then return false end
 	if filters.source and not entry.whisper and entry.source ~= "both" and entry.source ~= filters.source then return false end
 	if filters.levelSpan and entry.kind == "player" and entry.level
@@ -447,15 +480,6 @@ local function IsSeller(entry)
 	end
 	local person = entry.name and ns.People.Known(entry.name)
 	return not (person and (person.good or person.groups > 0))
-end
-
--- Would the list show it, for a picked activity and with a fitting role?
-function Board.Matches(entry, context, filters)
-	if entry.name and (ns.Account("hiddenPlayers")[entry.name] or ns.People.InGroup(entry.name)) or IsSeller(entry.source == "chat" and Board.ShownAs(entry) or entry) then
-		return false
-	end
-	local rank = Rank(entry, context)
-	return rank[1] == YES and rank[2] == YES and Passes(entry, rank, filters, context)
 end
 
 -- Building the list
@@ -508,6 +532,10 @@ local function Merged(base, chat, whisper)
 		entry.at = math.max(entry.at or 0, chat.at)
 		entry.zone = entry.zone or chat.zone
 		entry.quests = Joined(entry.quests, chat.quests)
+		entry.class, entry.level = entry.class or chat.class, entry.level or chat.level
+		if chat.kind == entry.kind then -- what a group wants is not what its leader has
+			entry.wants, entry.roles, entry.gear = entry.wants or chat.wants, entry.roles or chat.roles, chat.gear
+		end
 	end
 	if whisper then
 		entry.whisper = whisper.whisper
@@ -515,9 +543,25 @@ local function Merged(base, chat, whisper)
 		entry.class, entry.level = entry.class or whisper.class, entry.level or whisper.level
 		if entry.kind == "player" then
 			entry.roles = entry.roles or whisper.roles
+			if not entry.gear or (whisper.gear and whisper.at >= base.at) then
+				entry.gear = whisper.gear
+			end
 		end
 	end
 	return entry
+end
+
+-- Would the list show it, for a picked activity and with a fitting role?
+function Board.Matches(entry, context, filters)
+	local shown = entry.source == "chat" and Board.ShownAs(entry) or entry
+	if shown ~= entry and shown.kind == entry.kind then -- the row says what both know, so both decide
+		entry = Merged(shown, entry)
+	end -- a leader still alone is listed as a player, so there the post alone says what they look for
+	if entry.name and (ns.Account("hiddenPlayers")[entry.name] or ns.People.InGroup(entry.name)) or IsSeller(shown) then
+		return false
+	end
+	local rank = Rank(entry, context)
+	return rank[1] == YES and rank[2] == YES and Passes(entry, rank, filters, context)
 end
 
 local function InCategory(entry, categoryID)
@@ -561,7 +605,7 @@ local function EachRow(context, Visit)
 		end
 	end
 
-	if searched and searchedCategory == context.category then
+	if Board.IsSearched(context.category) then
 		for _, listing in pairs(listings) do
 			local name = listing.name
 			if name then
@@ -589,7 +633,7 @@ local function EachRow(context, Visit)
 end
 
 local function ListingState(context)
-	if searched and searchedCategory == context.category then
+	if Board.IsSearched(context.category) then
 		return "ready"
 	end
 	return searched and not searchWasOwn and "other" or "none"

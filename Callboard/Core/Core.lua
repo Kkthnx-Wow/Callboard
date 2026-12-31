@@ -76,8 +76,11 @@ end
 
 SLASH_CALLBOARD1, SLASH_CALLBOARD2 = "/cb", "/callboard"
 SlashCmdList.CALLBOARD = function(words)
-	if strtrim(words or ""):lower() == "perf" then
+	words = strtrim(words or ""):lower()
+	if words == "perf" then
 		PrintCosts()
+	elseif words == "options" or words == "settings" then
+		ns.OpenSettings()
 	else
 		ns.Window.Toggle()
 	end

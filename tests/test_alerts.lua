@@ -14,7 +14,7 @@ local function setup(options)
 	local o = options or {}
 	o.toasts, o.sounds, o.registered, o.flashes = {}, 0, 0, 0
 	local function part() return { SetText = function(self, text) self.text = text end, SetMask = function() end, SetTexture = function() end } end
-	local ns, game = load_addon({ "Core", "Text", "Data", "People", "Access", "Board", "Listings", "Context", "Rows", "Alerts" }, {
+	local ns, game = load_addon({ "Core", "Text", "Data", "People", "Access", "Gear", "Board", "Listings", "Context", "Rows", "Alerts" }, {
 		CallboardDB = { alerts = o.alerts ~= false or nil, alertSound = o.sound, alertFlash = o.flash, hiddenPlayers = o.hidden },
 		CallboardCharDB = { category = 2, picks = o.picks or { [2] = { [7] = true, [8] = true } }, filters = o.filters },
 		C_LFGListRoles = { GetRoles = function() return { healer = true } end },
@@ -25,6 +25,11 @@ local function setup(options)
 		InCombatLockdown = function() return o.combat or false end, IsInInstance = function() return o.instance or false, "none" end,
 		PlaySound = function(id) assert(id == 47615) o.sounds = o.sounds + 1 end, SOUNDKIT = { UI_GROUP_FINDER_RECEIVE_APPLICATION = 47615 },
 		FlashClientIcon = function() o.flashes = o.flashes + 1 end,
+		AlertFrame_SetDuration = function(toast, seconds) toast.duration = seconds end,
+		AlertFrame_PauseOutAnimation = function(toast) toast.isPaused = true end, AlertFrame_ResumeOutAnimation = function(toast) toast.isPaused = false end,
+		GameTooltip = { SetOwner = function() o.tip = {} end, Show = function() end, Hide = function() o.tip = nil end },
+		GameTooltip_SetTitle = function(_, text) table.insert(o.tip, text) end, GameTooltip_AddHighlightLine = function(_, text) table.insert(o.tip, text) end,
+		GameTooltip_AddNormalLine = function(_, text) table.insert(o.tip, text) end, GameTooltip_AddInstructionLine = function(_, text) table.insert(o.tip, text) end,
 		AlertFrame_OnClick = function(_, button) return button == "RightButton" end,
 		C_LFGList = { HasActiveEntryInfo = function() return false end, Search = function() end,
 			GetFilteredSearchResults = function() return #o.results, o.results end },
@@ -32,7 +37,7 @@ local function setup(options)
 			eq(template, "CallboardAlertTemplate")
 			o.registered = o.registered + 1
 			return { AddAlert = function(_, data)
-				local toast = { Icon = part(), Title = part(), Name = part(), scripts = {} }
+				local toast = { Icon = part(), Title = part(), Name = part(), Count = part(), Why = part(), Tip = part(), scripts = {} }
 				function toast:SetScript(name, func) self.scripts[name] = func end
 				function toast:Hide() self.hidden = true end
 				if o.busy then o.later = function() return setUp(toast, data) end return true end
@@ -68,7 +73,7 @@ test("a match says where, who and why", function()
 	local ann = group("Ann Oak", 8)
 	ann.activities = { 30, 8 }
 	o.found(ann)
-	eq({ o.toasts[1].Title.text, o.toasts[1].Name.text }, { "Scholomance", "Ann Oak\nneeds healer \194\183 your level" })
+	eq({ o.toasts[1].Title.text, o.toasts[1].Name.text, o.toasts[1].Why.text }, { "Scholomance", "Ann Oak", "needs healer" })
 end)
 test("the same person twice in 10 minutes alerts once", function()
 	local o, _, game = setup()
@@ -186,7 +191,7 @@ test("a listing alerts when its name comes in, not before, and only once", funct
 	o.found(nameless("Ann"))
 	eq(#o.toasts, 0)
 	ns.Fire("LISTING_UPDATED", group("Ann")) ns.Fire("LISTING_UPDATED", group("Ann")) game.wait(1)
-	eq({ #o.toasts, o.toasts[1].Name.text }, { 1, "Ann\nneeds healer \194\183 your level" })
+	eq({ #o.toasts, o.toasts[1].Name.text }, { 1, "Ann" })
 	o.found(group("Ann")) eq(#o.toasts, 1)
 end)
 test("many names coming in one by one make one toast, not one each", function()
@@ -243,4 +248,71 @@ test("the taskbar flashes only when that is switched on, once for one search", f
 	o = setup({ flash = true, combat = true })
 	o.found(group("Ann"))
 	eq(o.flashes, 0)
+end)
+local function posted(name, activity, more)
+	local entry = { kind = "group", key = name, name = name, source = "chat", at = 1000, activities = { activity or 7 }, wants = { tank = false, healer = true, dps = false } }
+	for key, value in pairs(more or {}) do entry[key] = value end
+	return entry
+end
+local function say(ns, entry) if ns.Board.AddChat(entry) then ns.Fire("CHAT_ADDED", entry) end end
+test("a post is judged with the listing its row shows", function()
+	local o, ns, game = setup({ filters = { noBosses = true } })
+	local ann = group("Ann") ann.bossesDefeated = 2
+	o.found(ann) say(ns, posted("Ann")) game.wait(1)
+	eq(#o.toasts, 0)
+	o, ns, game = setup({ filters = { needsMyRole = true } })
+	o.found(group("Ann", 7, { tank = true, healer = false, dps = false }))
+	say(ns, posted("Ann")) game.wait(1)
+	eq(#o.toasts, 0)
+end)
+test("a leader hears of players for a picked place, whatever category is open", function()
+	local function toasts(category)
+		local o, ns, game = setup({ members = 3, picks = { [2] = { [7] = true } } })
+		game.UnitIsGroupLeader = function() return true end
+		game.UnitExists = function(unit) return unit == "player" or unit == "party1" or unit == "party2" end
+		game.UnitGroupRolesAssigned = function(unit) return unit == "player" and "TANK" or "DAMAGER" end
+		ns.Activities.InCategory = function(c) return c == 3 and { 30 } or { 7, 8 } end
+		ns.SetCharacter("category", category)
+		say(ns, posted("Bob", 7, { kind = "player", roles = { healer = true } })) game.wait(1)
+		return #o.toasts
+	end
+	eq({ toasts(2), toasts(3) }, { 1, 1 })
+end)
+test("an alert that waited for the end of a fight needs its own group, not just its number", function()
+	local o, ns, game = setup({ combat = true })
+	local full = { tank = true, healer = false, dps = false }
+	o.found(group("Ann", 7, full))
+	ns.Fire("LISTING_UPDATED", group("Ann")) game.wait(1)
+	local zed = group("Zed", 7, full) zed.resultID = 1
+	ns.Board.SetListings({ zed }, 2, false) ns.Fire("SEARCH_LOST")
+	o.combat = false game.fire("PLAYER_REGEN_ENABLED") game.wait(1)
+	eq(#o.toasts, 0)
+end)
+test("a leader still alone in the listing alerts with the post that looks for members", function()
+	local o, ns, game = setup()
+	local ann = group("Ann", 8) ann.kind, ann.numMembers, ann.wants = "player", 1, nil
+	o.found(ann)
+	ann.activities = { 7 }
+	say(ns, posted("Ann")) game.wait(1)
+	eq(#o.toasts, 1)
+end)
+test("pointing at a toast keeps it and says everything, also what the toast leaves out", function()
+	local o, ns = setup()
+	o.found(group("Ann"))
+	local toast = o.toasts[1]
+	eq({ toast.duration, toast.Tip.text }, { 7, "" })
+	toast.scripts.OnEnter(toast)
+	eq({ toast.isPaused, o.tip }, { true, { "Deadmines", "Ann", "needs healer \194\183 your level", ns.L.ALERT_CLICKS } })
+	toast.scripts.OnLeave(toast)
+	eq({ toast.isPaused, o.tip }, { false, nil })
+end)
+test("many matches in one toast only say how to see them", function()
+	local o, ns = setup()
+	o.found(group("Ann"), group("Bob"), group("Cy"), group("Di"))
+	local toast = o.toasts[1]
+	eq({ toast.Name.text, toast.Count.text, toast.Why.text, toast.Tip.text }, { "", "", "", ns.L.NEW_MATCHES_TIP })
+	toast.scripts.OnEnter(toast)
+	eq(o.tip, { "4 new matches", ns.L.ALERT_CLICKS })
+	toast.scripts.OnClick(toast, "LeftButton")
+	eq({ toast.hidden, o.tip }, { true, nil })
 end)

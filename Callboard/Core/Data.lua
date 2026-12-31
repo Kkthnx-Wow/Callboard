@@ -12,6 +12,7 @@ local _, ns = ...
 -- An empty message means one of the prepared lines in Phrases.lua.
 local ACCOUNT = {
 	askMessage = { "string", "" },
+	gearInWhispers = { "string", "off" }, -- or "score", "level", "both"
 	inviteWhisper = { "boolean", false },
 	inviteMessage = { "string", "" },
 	alerts = { "boolean", false },

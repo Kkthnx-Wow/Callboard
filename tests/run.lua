@@ -31,7 +31,7 @@ function test(name, func)
 	else failed = failed + 1 print("FAIL  " .. name .. "\n      " .. tostring(problem)) end
 end
 
-for _, name in ipairs({ "data", "locales", "activities", "chat", "people", "rank", "board", "access", "listings", "context", "contacts", "rows", "alerts", "settings", "window" }) do
+for _, name in ipairs({ "data", "locales", "activities", "chat", "people", "rank", "board", "access", "gear", "listings", "context", "contacts", "rows", "alerts", "settings", "window" }) do
 	dofile("tests/test_" .. name .. ".lua")
 end
 print(("%d passed, %d failed"):format(passed, failed))

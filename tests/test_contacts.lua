@@ -9,7 +9,7 @@
 local function setup(options)
 	local o = options or {}
 	o.sent, o.invited, o.party = {}, {}, o.party or {}
-	local ns, game = load_addon({ "Core", "Text", "Data", "People", "Access", "Board", "Phrases", "Messages", "Contacts" }, {
+	local ns, game = load_addon({ "Core", "Text", "Data", "People", "Access", "Gear", "Board", "Phrases", "Messages", "Contacts" }, {
 		CallboardDB = o.account or { askMessage = "Hi! {level} {class}, {role}. Room for {activity}?", inviteMessage = "Hi! Want to join {activity}?" }, CallboardCharDB = { contacts = o.contacts, category = 2, picks = { [2] = { [8] = true } } },
 		C_ChatInfo = { InChatMessagingLockdown = function() return o.lockdown or false end,
 			SendChatMessage = function(text, kind, _, name) o.sent[#o.sent + 1] = { text, kind, name } end },
@@ -351,4 +351,22 @@ test("my own words for an invite call an unknown place our group, those for aski
 	ns.SetAccount("inviteMessage", "Join {activity}?") ns.SetAccount("askMessage", "Room in {activity}?")
 	eq({ m.Message({ kind = "player", name = "Bob Elm", activities = {} }), m.Message({ kind = "group", name = "Ann Oak", activities = {} }) },
 		{ "Join our group?", "Room in your group?" })
+end)
+test("an invited player whose name loads late has joined", function()
+	local c, game, o = setup()
+	c.Invite(PLAYER)
+	game.UNKNOWNOBJECT = "Unknown"
+	local isLate, real = true, game.UnitName
+	game.UnitName = function(unit) if unit == "party1" and isLate then return "Unknown" end return real(unit) end
+	o.grouped, o.party = true, { "Bob Elm" }
+	game.fire("GROUP_ROSTER_UPDATE") isLate = false
+	game.fire("UNIT_NAME_UPDATE", "nameplate1") eq(state(c, game, "Bob Elm"), "invitesent")
+	game.fire("UNIT_NAME_UPDATE", "party1") eq(state(c, game, "Bob Elm"), "joined")
+end)
+test("an answer stands out on the button until its writer is in the group", function()
+	local c, game, o, ns = setup()
+	eq(c.Action({ kind = "group", name = "Bob Elm" }, game.time()).isNews, false)
+	c.Ask({ kind = "group", name = "Bob Elm", activities = {} }, "hi")
+	game.fire("CHAT_MSG_WHISPER", "sure", "Bob Elm")
+	eq(c.Action({ kind = "group", name = "Bob Elm" }, game.time()).isNews, true)
 end)

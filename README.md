@@ -37,11 +37,13 @@ When you lead a group, the window asks which roles you still need and lists the 
 - Quest groups posted in General show up under "Quests & Zones". If you have the quest, they come first and say so.
 - The game only searches your own language. Outside the US, Filters, Languages adds the others, which can turn up a lot more groups.
 - People you grouped with are listed, so you can ask them again.
+- Ask can add your GearScore, your item level or both to the whisper. It's off until you choose it in the settings.
+- Rows show the GearScore or item level people write in chat, and say when you're below what a group asks for.
 - Groups say when you have the key to their dungeon, and when you're already saved to their raid.
 
 Callboard never searches, whispers, posts or invites unless you click. It also can't find listings on its own: the game only allows a search from a click, so new listings appear after you search. Chat posts come in by themselves.
 
-The settings are in the game's options, under AddOns.
+The settings are in the game's options, under AddOns. The small button beside the close button and `/cb options` open them too.
 
 ![Callboard's settings page: alerts, messages, and what the list and window show.](docs/screenshots/settings.png)
 

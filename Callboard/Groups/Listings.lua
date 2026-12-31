@@ -88,7 +88,9 @@ local function ReadFilled(entry)
 	entry.filled = { tank = tank, healer = healer, dps = dps }
 	entry.unassigned = Readable(counts.NOROLE, 0)
 	entry.wants = Board.Missing(entry.filled, entry.maxMembers)
-	if entry.wants and entry.unassigned > 0 then
+	if entry.wants and entry.unassigned > 0 and entry.numMembers >= entry.maxMembers then
+		entry.wants = { tank = false, healer = false, dps = false }
+	elseif entry.wants and entry.unassigned > 0 then
 		-- Someone in the group has no role yet and may fill any open one.
 		for role, open in pairs(entry.wants) do
 			if open then
@@ -214,6 +216,21 @@ function Listings.HasClass(entry, class)
 		end
 	end
 	return false
+end
+
+-- The classes in a listed group as a set. Second return: someone's class can't be read.
+function Listings.Classes(entry)
+	local classes, hasUnknown = {}, not entry.numMembers
+	for i = 1, entry.numMembers or 0 do
+		local info = C_LFGList.GetSearchResultPlayerInfo(entry.resultID, i)
+		local class = info and Readable(info.classFilename)
+		if class then
+			classes[class] = true
+		else
+			hasUnknown = true
+		end
+	end
+	return classes, hasUnknown
 end
 
 -- Reporting

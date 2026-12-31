@@ -13,7 +13,7 @@ local L = ns.L
 local Prompt = {}
 ns.Prompt = Prompt
 
-local WIDTH, HEIGHT, NOTE_HEIGHT = 380, 116, 124
+local WIDTH, HEIGHT, NOTE_HEIGHT = 380, 116, 148
 local MAX_BYTES = 256 -- the game counts the invisible end of the text too
 local box
 

@@ -112,7 +112,7 @@ local function open_window(results, units)
 			GetAvailableLanguageSearchFilter = function() return { "enUS", "frFR" } end,
 		},
 	}
-	ns, game = load_addon({ "Core", "Text", "Data", "People", "Activities", "Access", "Board", "Listings", "Context", "Phrases", "Messages", "Contacts", "EnglishNames", "ChatReader", "Rows", "FilterMenu", "Prompt", "RowMenu" }, stubs)
+	ns, game = load_addon({ "Core", "Text", "Data", "People", "Activities", "Access", "Gear", "Board", "Listings", "Context", "Phrases", "Messages", "Contacts", "EnglishNames", "ChatReader", "Rows", "FilterMenu", "Prompt", "RowMenu" }, stubs)
 	local made = {}
 	game.CreateFrame = function(_, name)
 		local w = widget(game)
@@ -150,6 +150,7 @@ local function menu()
 	m.CreateDivider, m.SetScrollMode = function() end, function() end
 	m.SetEnabled = function(self, on) self.enabled = on end
 	m.SetTooltip = function() end
+	m.SetTitleAndTextTooltip = function(self, title, text) self.tipTitle, self.tip = title, text end
 	m.AddInitializer = function(self, func) self.initializer = func end
 	return m
 end
@@ -214,11 +215,11 @@ test("all three menus can be built and used", function()
 	local by = {} for _, item in ipairs(filters) do by[item.text] = item end
 	by["Matches my roles"].select("needsMyRole") by["Player level"].items[3].select(5) by["Languages"].items[1].select("frFR")
 	by["Player class"].items[2].select("MAGE") by["Show posts from"].items[3].select("chat") by["Groups without my class"].select("noMyClass")
-	by["Playstyle"].items[2].select(2)
+	by["Playstyle"].items[2].select(2) by["Group has these classes"].items[2].select("PRIEST")
 	eq({ #by["Playstyle"].items, by["Playstyle"].items[2].text, by["Playstyle"].items[2].isSelected(2), by["Playstyle"].items[4].isSelected(4) }, { 4, "Relaxed", true, false })
-	eq(ns.Character("filters"), { needsMyRole = true, levelSpan = 5, languages = { frFR = true }, classes = { MAGE = true }, source = "chat", noMyClass = true, playstyles = { [2] = true } })
+	eq(ns.Character("filters"), { needsMyRole = true, levelSpan = 5, languages = { frFR = true }, classes = { MAGE = true }, hasClasses = { PRIEST = true }, source = "chat", noMyClass = true, playstyles = { [2] = true } })
 	game.wait(0)
-	eq(frame.Filters:GetText(), "Filters (7)")
+	eq(frame.Filters:GetText(), "Filters (8)")
 end)
 test("without anything to choose the menu and the list say why, and opening asks the game for it", function()
 	local ns, game, frame = open_window({})
@@ -290,9 +291,11 @@ test("a right click offers every action, and greys what is not possible", functi
 	local texts, items = entries(frame.List.lines[named])
 	eq(texts, { "Ann Oak", "Ask with other words", "Quick whisper", "Whisper", "Invite (off)", "Copy Name", "Good player", "Write a note", "Hide this player", "Report advert", "Report for something else" })
 	eq((entries(frame.List.lines[5 - named])), { "Unknown leader", "Ask with other words (off)", "Quick whisper (off)", "Whisper (off)", "Invite (off)", "Copy Name (off)", "Good player (off)", "Write a note (off)", "Hide this player (off)", "Report advert", "Report for something else" })
+	eq({ items[5].tipTitle, items[5].tip, items[4].tip }, { "Invite", "Already in a group.", nil })
+	eq(select(2, entries(frame.List.lines[5 - named]))[4].tip, "The game has not told us the name yet.")
 	items[4].isSelected() items[6].isSelected() -- a button's second argument is its click
 	items[9].isSelected() game.wait(0)
-	eq({ #line_ids(frame), ns.Account("hiddenPlayers") }, { 3, { ["Ann Oak"] = true } })
+	eq({ #line_ids(frame), ns.Account("hiddenPlayers"), game.notice }, { 3, { ["Ann Oak"] = true }, "Hid Ann Oak. Settings can bring them back." })
 end)
 test("the minimap button follows its setting at once, and a right click opens the settings", function()
 	local ns, game = open_window({})
@@ -389,7 +392,7 @@ test("the button of a listing that is gone says so", function()
 	results[gone].isDelisted = true
 	game.fire("LFG_LIST_SEARCH_RESULT_UPDATED", gone) game.wait(0.25) game.wait(0)
 	frame.List.lines[2].Action.scripts.OnEnter()
-	eq(tip, "This listing is gone.")
+	eq({ tip, frame.List.lines[2].Action:GetText() }, { "This listing is gone.", "Gone" })
 end)
 test("opening from an alert also refreshes the two menus", function()
 	local ns, _, frame = open_window({})
@@ -428,11 +431,16 @@ end
 test("the listing button offers Blizzard's window and the joined channels", function()
 	local ns, game, frame = open_window({})
 	local opened
-	game.LFGVanilla_ShowFrame = function(tab) opened = tab end
+	game.LFGVanilla_ShowFrame = function() error("this would taint Blizzard's listing page") end
+	game.LFGParentFrame, game.LFGListingFrame = widget(game), widget(game)
+	game.ShowUIPanel = function(panel) opened = panel == game.LFGParentFrame end
 	local items = click_menu(frame.ListYourself)
 	eq({ items[1].text, items[2].text, items[3].text, items[4].text }, { "List in the group finder", "Post in chat", "General", "LookingForGroup" })
 	items[1].isSelected()
-	eq(opened, 1)
+	eq({ opened, game.notice }, { true, nil })
+	game.LFGListingFrame:Hide() -- it opens on the tab used last
+	items[1].isSelected()
+	eq(game.notice, "Click the top tab at the side to make your listing.")
 	ns.Context.TogglePick(7)
 	click_menu(frame.ListYourself)[4].isSelected()
 	local box = game.made.CallboardPrompt
@@ -628,7 +636,8 @@ test("with a listing of your own the menu edits it or takes it down", function()
 	local _, game, frame = open_window({}, "listed")
 	local removed, shown, can = 0, nil, true
 	game.C_LFGList.RemoveListing = function() removed = removed + 1 end
-	game.LFGVanilla_ShowFrame = function(tab) shown = tab end
+	game.LFGParentFrame, game.LFGListingFrame = widget(game), widget(game)
+	game.ShowUIPanel = function() shown = 1 end
 	game.LFGListingUtil_CanEditListing = function() return can end
 	local function items()
 		frame.ListYourself.scripts.OnClick()
@@ -892,6 +901,61 @@ test("the filter menu says how many rows each choice leaves, and counts again af
 	root.items[3].select("hasHealer") game.wait(1)
 	read(root.items)
 	eq({ out["Has a tank"], out["Anywhere"] }, { "Has a tank (0)", "Anywhere (1)" })
+end)
+test("a class a group must have is counted together with those already ticked", function()
+	local ns, game, frame = open_window({ [1] = found("Ann Oak", 1, 2), [2] = found("Bob Elm", 2, 2) })
+	local classes = { { "PRIEST", "MAGE" }, { "PRIEST", "WARRIOR" } }
+	game.C_LFGList.GetSearchResultPlayerInfo = function(id, i) return { classFilename = classes[id][i] } end
+	game.fire("LFG_LIST_SEARCH_RESULTS_RECEIVED") game.wait(0)
+	ns.Context.ToggleGroupClass("MAGE") game.wait(1)
+	local root, text = menu(), nil
+	frame.Filters.build(frame.Filters, root)
+	for _, item in ipairs(root.items) do
+		if item.text == "Group has these classes" then item.items[2].initializer({ fontString = { SetTextToFit = function(_, counted) text = counted end } }) end
+	end
+	eq(text, "Priest (1)") -- two have a priest, one of them a mage as well
+end)
+local function posted(name, activity)
+	return { kind = "group", key = name, name = name, source = "chat", at = 1000, activities = { activity or 7 }, chatText = "LFM", wants = { healer = true, tank = false, dps = false } }
+end
+test("the mark of an alert goes along when a search finds the writer's listing", function()
+	local ns, game, frame = open_window({ [1] = found("Ann Oak", 1, 3) })
+	ns.Window.Toggle()
+	game.wait(20) game.fire("LFG_LIST_SEARCH_FAILED")
+	ns.Board.AddChat(posted("Ann Oak"))
+	game.wait(5)
+	ns.Window.Open("Ann Oak", "groups") game.wait(0)
+	game.fire("LFG_LIST_SEARCH_RESULTS_RECEIVED") game.wait(0)
+	eq({ line_ids(frame), frame.List.lines[2].Selected:IsShown(), frame.List.scrolledTo }, { { "groups", "Party-1", "players" }, true, "Party-1" })
+end)
+test("a category that was not searched has no age, and opening on it searches", function()
+	local ns, game, frame, searches = open_window({ [1] = found("Ann Oak", 1, 3) })
+	game.C_LFGList.GetAvailableCategories = function() return { 2, 114 } end
+	game.C_LFGList.GetAvailableActivities = function(category) return category == 2 and { 7 } or { 70 } end
+	game.fire("LFG_LIST_AVAILABILITY_UPDATE")
+	game.fire("LFG_LIST_SEARCH_RESULTS_RECEIVED") game.wait(5)
+	eq(frame.Status:GetText(), "Updated 5s ago")
+	ns.Context.SetCategory(114)
+	ns.Board.AddChat(posted("Bob Elm", 70)) game.wait(0)
+	eq({ frame.Status:GetText(), line_ids(frame) }, { "", { "groups", "Bob Elm", "players" } })
+	ns.Window.Toggle() ns.Window.Open()
+	eq(searches(), 2)
+end)
+test("the button beside the close button opens the settings, and so does /cb options", function()
+	local ns, game, frame = open_window({})
+	local opened = 0
+	ns.OpenSettings = function() opened = opened + 1 end
+	frame.Settings.scripts.OnClick()
+	for _, words in ipairs({ "options", " Settings " }) do game.SlashCmdList.CALLBOARD(words) end
+	eq({ opened, ns.Window.IsOpen() }, { 3, true })
+end)
+test("a size saved when the window could be narrower is widened", function()
+	local ns, _, frame = open_window({})
+	local width
+	frame.SetSize = function(_, w) width = w end
+	ns.Account("window").width = 420
+	ns.Window.Toggle()
+	eq(width, 440)
 end)
 test("showing all levels from the empty list also updates what the activity box says", function()
 	local ns, game, frame = open_window({ [1] = found("Ann Oak", 1, 3) })

@@ -17,6 +17,7 @@ local SAME_GROUP = 7200 -- seen again within this many seconds counts as the sam
 local KEEP = 90 * 86400
 
 local members = {} -- names in the group right now, without the player
+local leftAt = {} -- when they were last seen leaving, by name
 local hasLooked = false
 
 function People.FullName(unit)
@@ -91,7 +92,7 @@ end
 local function Remember(name, unit, place, isNew)
 	local people, now = ns.Account("people"), time()
 	local person = people[name] or { groups = 0, at = 0 }
-	if person.groups == 0 or (isNew and now - person.at >= SAME_GROUP) then
+	if person.groups == 0 or (isNew and now - math.max(person.at, leftAt[name] or 0) >= SAME_GROUP) then
 		person.groups = person.groups + 1
 		person.place = nil
 	end
@@ -103,10 +104,19 @@ local function Remember(name, unit, place, isNew)
 	people[name] = person
 end
 
+local function NoteWhoLeft(before)
+	for name in pairs(before) do
+		if not members[name] then
+			leftAt[name] = time()
+		end
+	end
+end
+
 local function LookAround()
 	local before, isFirst = members, not hasLooked
 	members = {}
 	if not IsInGroup() then
+		NoteWhoLeft(before)
 		hasLooked = true
 		return
 	end
@@ -126,6 +136,7 @@ local function LookAround()
 			end
 		end
 	end
+	NoteWhoLeft(before)
 	hasLooked = hasLooked or isComplete -- names may load a moment after the login
 end
 

@@ -6,7 +6,7 @@
 	Purpose: Tests for the ranking in Groups/Board.lua.
 ]]
 
-local ns = load_addon({ "Core", "Text", "Data", "People", "Access", "Board" })
+local ns = load_addon({ "Core", "Text", "Data", "People", "Access", "Gear", "Board" })
 ns.Activities = { FitsLevel = function(id, level) if not level then return nil end return id ~= 50 end, Info = function() end,
 	Nearness = function(id, zone) return zone == "Westfall" and "entrance" or zone == "Loch Modan" and "there" or nil end }
 local Board = ns.Board

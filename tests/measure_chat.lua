@@ -18,8 +18,8 @@ for line in io.lines(arg[2]) do
 		table.insert(ids[category], id)
 	end
 end
-local ns = load_addon({ "Core", "Data", "Activities", "EnglishNames", "ChatReader" }, { C_LFGList = {
-	GetAvailableCategories = function() return { 2, 114, 116 } end, GetLfgCategoryInfo = function() return { name = "" } end,
+local ns = load_addon({ "Core", "Text", "Data", "Activities", "Gear", "EnglishNames", "ChatReader" }, { C_Map = { GetAreaInfo = function() end, GetMapInfo = function() end }, C_LFGList = {
+	GetAvailableCategories = function() return { 2, 114, 116 } end, GetLfgCategoryInfo = function() return { name = "C" } end,
 	GetAvailableActivities = function(c) return ids[c] end, GetActivityInfoTable = function(id) return infos[id] end } })
 ns.Activities.Refresh()
 local function roles(set) local o = {} for _, r in ipairs({ "tank", "healer", "dps" }) do if set and set[r] then o[#o + 1] = r end end return table.concat(o, " ") end

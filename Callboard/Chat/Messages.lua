@@ -41,6 +41,27 @@ function Messages.Fill(template, facts)
 	return strtrim(text)
 end
 
+-- "My gs is {gs}. Room?" says nothing while the number is unknown, so that part goes as a whole.
+-- One that also has another {word} in it stays, and only loses the number.
+local function WithoutUnknownGear(template, facts)
+	local text = template
+	for _, word in ipairs({ "gs", "ilvl" }) do
+		if not facts[word] then
+			text = text:gsub("[^.!?,;]*{" .. word .. "}[^.!?,;]*[.!?,;]?", function(part)
+				local others = part:gsub("{(%w+)}", function(name)
+					return (name == "gs" or name == "ilvl") and not facts[name] and "" or nil
+				end)
+				return not others:find("{") and "" or nil
+			end)
+		end
+	end
+	if text == template then
+		return template
+	end
+	text = strtrim((text:gsub("[,;]%s*$", "")))
+	return text ~= "" and text or template
+end
+
 -- Cuts between letters, as some letters are longer than one byte.
 function Messages.Cut(text, limit)
 	limit = limit or MAX_BYTES
@@ -88,10 +109,11 @@ local function RoleNames(roles, wanted)
 end
 
 local function MyFacts(entry)
-	local roles = ns.Context.Roles()
+	local roles, gear = ns.Context.Roles(), ns.Gear.Own()
 	return {
 		level = UnitLevel("player"), class = (UnitClass("player")),
 		role = RoleNames(roles, entry.wants) or RoleNames(roles), activity = ActivityName(entry),
+		gs = ns.Gear.Words({ score = gear.score }), ilvl = ns.Gear.Words({ level = gear.level }),
 	}
 end
 
@@ -101,6 +123,40 @@ local function TheirFacts(entry)
 		class = entry.class and LOCALIZED_CLASS_NAMES_MALE[entry.class],
 		role = RoleNames(entry.roles, ns.Context.Needs()), activity = ActivityName(entry),
 	}
+end
+
+-- The player's gear at the end of what they ask
+
+local ENDS = { ".", "!", "?", "。", "！", "？" }
+
+local function EndsSentence(text)
+	for _, mark in ipairs(ENDS) do
+		if text:sub(-#mark) == mark then
+			return true
+		end
+	end
+	return false
+end
+
+-- Nil when it is switched off, unknown, or the template has a place for it.
+local function GearWords(template)
+	local mode = ns.Account("gearInWhispers")
+	if template:find("{gs}", 1, true) or template:find("{ilvl}", 1, true) then
+		return nil
+	end
+	local gear, isBoth = ns.Gear.Own(), mode == "both"
+	return ns.Gear.Words({ score = (isBoth or mode == "score") and gear.score or nil, level = (isBoth or mode == "level") and gear.level or nil })
+end
+
+-- Fills in a line for a group or player. Too long, it loses its own end and not the gear.
+-- Also returns its length before the cut.
+local function Write(kind, template, facts)
+	local text, ending = Messages.Fill(WithoutUnknownGear(template, facts), facts), ""
+	local gear = kind == "group" and text ~= "" and GearWords(template)
+	if gear then
+		ending = (EndsSentence(text) and " " or L.COMMA) .. gear
+	end
+	return Messages.Cut(text, MAX_BYTES - #ending) .. ending, #text + #ending
 end
 
 -- Prepared lines
@@ -230,7 +286,7 @@ function Messages.Choices(entry, most)
 	lines = Shuffled(lines)
 	local texts = {}
 	for i = 1, math.min(#lines, most) do
-		texts[i] = Messages.Fill(lines[i], facts)
+		texts[i] = Write(entry.kind, lines[i], facts)
 	end
 	return texts, lines
 end
@@ -253,17 +309,16 @@ function Messages.Message(entry)
 	if own ~= "" then
 		local facts = MyFacts(entry)
 		facts.activity = facts.activity or (entry.kind == "player" and L.OUR_GROUP or L.YOUR_GROUP)
-		return Messages.Cut(Messages.Fill(own, facts))
+		return (Write(entry.kind, own, facts))
 	end
 	local line, facts = Draft(entry)
-	return line and Messages.Cut(Messages.Fill(line, facts)) or ""
+	return line and (Write(entry.kind, line, facts)) or ""
 end
 
 -- What a message would say about one of the player's own picks. Also returns its length before the cut.
 function Messages.Preview(kind, template)
 	local activity = next(ns.Context.Picks()) or ns.Activities.InCategory(ns.Character("category"))[1]
-	local text = Messages.Fill(template, MyFacts({ kind = kind, activities = { activity } }))
-	return Messages.Cut(text), #text
+	return Write(kind, template, MyFacts({ kind = kind, activities = { activity } }))
 end
 
 -- Also returns the group size, when all of them agree on it.

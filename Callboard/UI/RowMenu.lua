@@ -27,10 +27,18 @@ local function EditNote(name)
 	end)
 end
 
-local function AddOtherWords(root, entry, canWhisper)
+-- problem: why a line can't be used now, for its tooltip. Nil when it can.
+local function SetProblem(line, title, problem)
+	line:SetEnabled(problem == nil)
+	if problem then
+		line:SetTitleAndTextTooltip(title, problem)
+	end
+end
+
+local function AddOtherWords(root, entry, problem)
 	local menu = root:CreateButton(L.OTHER_WORDS)
-	menu:SetEnabled(canWhisper)
-	if not canWhisper then
+	SetProblem(menu, L.OTHER_WORDS, problem)
+	if problem then
 		return
 	end
 	local texts, lines = Messages.Choices(entry, MOST_CHOICES)
@@ -41,10 +49,10 @@ local function AddOtherWords(root, entry, canWhisper)
 	end
 end
 
-local function AddQuickWhispers(root, entry, canWhisper)
+local function AddQuickWhispers(root, entry, problem)
 	local menu = root:CreateButton(L.QUICK_WHISPER)
-	menu:SetEnabled(canWhisper)
-	for _, text in ipairs(canWhisper and ns.Phrases[entry.kind == "player" and "quickPlayer" or "quickGroup"] or {}) do
+	SetProblem(menu, L.QUICK_WHISPER, problem)
+	for _, text in ipairs(not problem and ns.Phrases[entry.kind == "player" and "quickPlayer" or "quickGroup"] or {}) do
 		menu:CreateButton(text, function()
 			Contacts.Whisper(entry.name, text)
 		end)
@@ -54,6 +62,7 @@ end
 function RowMenu.Hide(name)
 	Contacts.Hide(name)
 	ns.Window.QueueRefresh(true)
+	UIErrorsFrame:AddExternalWarningMessage(L.HID:format(name)) -- Shift and a click are quickly done by accident
 end
 
 -- The game keeps a comment until its report window closes, even after sending, and thanks for any report while it is open.
@@ -119,38 +128,38 @@ end
 
 function RowMenu.Open(row, entry)
 	local name = entry.name
-	local hasName = name ~= nil
+	local noName = name == nil and L.NO_NAME_YET or nil
 	MenuUtil.CreateContextMenu(row, function(_, root)
 		root:CreateTitle(name or (entry.kind == "player" and L.UNKNOWN_PLAYER or L.UNKNOWN_LEADER))
-		local canWhisper = hasName and not C_ChatInfo.InChatMessagingLockdown()
+		local noWhisper = noName or (C_ChatInfo.InChatMessagingLockdown() and L.NO_MESSAGES_NOW or nil)
 		if entry.kind == "group" then
-			AddOtherWords(root, entry, canWhisper)
+			AddOtherWords(root, entry, noWhisper)
 		end
-		AddQuickWhispers(root, entry, canWhisper)
-		root:CreateButton(L.WHISPER, function()
+		AddQuickWhispers(root, entry, noWhisper)
+		SetProblem(root:CreateButton(L.WHISPER, function()
 			RowMenu.Whisper(name)
-		end):SetEnabled(canWhisper)
+		end), L.WHISPER, noWhisper)
 		-- Who whispers after their post may have left that group.
 		local isGrouped = entry.kind == "group" and (entry.numMembers or 0) > 1 and not entry.whisper
-		root:CreateButton(L.INVITE, function()
+		SetProblem(root:CreateButton(L.INVITE, function()
 			Contacts.Invite(entry, true)
-		end):SetEnabled(hasName and not isGrouped and Contacts.CanInvite())
-		root:CreateButton(L.COPY_NAME, function()
+		end), L.INVITE, noName or (isGrouped and L.ALREADY_GROUPED) or (not Contacts.CanInvite() and L.ONLY_LEADERS_INVITE) or nil)
+		SetProblem(root:CreateButton(L.COPY_NAME, function()
 			Prompt.Show(L.COPY_HINT, name)
-		end):SetEnabled(hasName)
+		end), L.COPY_NAME, noName)
 		root:CreateDivider()
-		root:CreateCheckbox(L.GOOD_PLAYER, function()
+		SetProblem(root:CreateCheckbox(L.GOOD_PLAYER, function()
 			local person = People.Known(name)
 			return person ~= nil and person.good == true
 		end, function()
 			People.ToggleGood(name)
-		end):SetEnabled(hasName)
-		root:CreateButton(L.WRITE_NOTE, function()
+		end), L.GOOD_PLAYER, noName)
+		SetProblem(root:CreateButton(L.WRITE_NOTE, function()
 			EditNote(name)
-		end):SetEnabled(hasName)
-		root:CreateButton(L.HIDE_PLAYER, function()
+		end), L.WRITE_NOTE, noName)
+		SetProblem(root:CreateButton(L.HIDE_PLAYER, function()
 			RowMenu.Hide(name)
-		end):SetEnabled(hasName)
+		end), L.HIDE_PLAYER, noName)
 		AddReports(root, entry)
 	end)
 end

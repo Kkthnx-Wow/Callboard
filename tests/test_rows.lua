@@ -6,7 +6,7 @@
 	Purpose: Tests for UI/Rows.lua.
 ]]
 
-local ns = load_addon({ "Core", "Text", "Data", "People", "Access", "Rows" }, { LOCALIZED_CLASS_NAMES_MALE = { MAGE = "Mage", WARRIOR = "Warrior" } })
+local ns = load_addon({ "Core", "Text", "Data", "People", "Access", "Gear", "Rows" }, { LOCALIZED_CLASS_NAMES_MALE = { MAGE = "Mage", WARRIOR = "Warrior" } })
 ns.Activities = { Info = function(id) return id == 1 and { name = "Scholomance" } or id == 2 and { name = "Stratholme" } or nil end }
 ns.Board = { RANGED = { MAGE = true } }
 ns.Listings = { ClassesByRole = function() return { tank = {}, healer = {}, dps = {} }, 0 end }
@@ -18,6 +18,17 @@ end
 test("a full row reads title, size, reasons, source and age", function()
 	local t = text({ name = "Ann Oak", numMembers = 4, maxMembers = 5, source = "chat" }, { "needs healer", "your level" })
 	eq({ t.title, t.size, t.name, t.why, t.facts }, { "Scholomance", "4/5", "Ann Oak", "needs healer \194\183 your level", "chat, 20s ago" })
+end)
+test("gear stays on the line beside someone's own words, grey only when I have enough", function()
+	local n = load_addon({ "Core", "Text", "Data", "People", "Access", "Gear", "Rows" }, { GetClassColorObj = function() end })
+	n.Activities, n.Board = ns.Activities, ns.Board
+	local function line(gear, hasGear)
+		local e = { kind = "group", source = "chat", activities = { 1 }, at = 980, name = "Ann Oak", chatText = "LFM", rank = { gear = gear, hasGear = hasGear } }
+		return n.Rows.Line(e, n.Rows.Text(e, { "needs healer", gear }, 1000))
+	end
+	local below, enough = line("you're below 750 GS", false), line("wants 750 GS", true)
+	eq({ below:find("needs healer", 1, true), below:find("|cff%x+you're below") }, {})
+	assert(below:find("you're below 750 GS", 1, true) and enough:find("|c%x+wants 750 GS|r"), enough)
 end)
 test("a listing shows only its age", function() eq({ text({}).why, text({}).facts }, { nil, "20s ago" }) end)
 test("no name is said, no size is left empty", function()
@@ -112,11 +123,15 @@ test("an empty list says when other levels have something", function()
 	eq({ ns.Rows.Notice({ groups = {}, players = {}, hidden = 0, otherLevels = 6, listingState = "ready" }, "idle") }, { "Nothing at your level. \"Show all levels\" adds 6.", "levels" })
 end)
 test("a name carries its class as icon and colour, and stays plain without one", function()
-	local n, game = load_addon({ "Core", "Text", "Data", "People", "Access", "Rows" }, {
-		GetClassColorObj = function() return { WrapTextInColorCode = function(_, text) return "<" .. text .. ">" end } end,
+	local n, game = load_addon({ "Core", "Text", "Data", "People", "Access", "Gear", "Rows" }, {
+		GetClassColorObj = function(class)
+			return { GetRGB = function() if class == "SHAMAN" then return 0, 0.44, 0.87 end return 0.25, 0.78, 0.92 end, WrapTextInColorCode = function(_, text) return "<" .. text .. ">" end }
+		end,
+		CreateColor = function(r, g, b) return { WrapTextInColorCode = function(_, text) return ("%.2f %.2f %.2f %s"):format(r, g, b, text) end } end,
 		CreateAtlasMarkup = function(atlas, height, width) return "[" .. atlas .. " " .. height .. "x" .. width .. "]" end,
 	})
 	eq({ n.Rows.WithClass("Ann Oak", "MAGE"), n.Rows.WithClass("Ann Oak") }, { "[groupfinder-icon-class-mage 16x16] <Ann Oak>", "Ann Oak" })
+	eq(n.Rows.WithClass("Bonk", "SHAMAN"), "[groupfinder-icon-class-shaman 16x16] 0.30 0.61 0.91 Bonk") -- dark blue is hard to read
 end)
 test("ages from a day up are in days", function() eq({ ns.Rows.Age(86399), ns.Rows.Age(86400 * 3) }, { "23h", "3d" }) end)
 test("damage dealers known to fight from afar get the bow", function()
@@ -140,7 +155,7 @@ test("the line of a post shows its words early, that of a listing its reasons", 
 	eq(line({ isNew = true }), "Ann Oak" .. dot .. "<20s>")
 end)
 test("a group that welcomes new players carries the game's icon for them", function()
-	local ns = load_addon({ "Core", "Text", "Data", "People", "Access", "Rows" }, { GetClassColorObj = function() end,
+	local ns = load_addon({ "Core", "Text", "Data", "People", "Access", "Gear", "Rows" }, { GetClassColorObj = function() end,
 		CreateAtlasMarkup = function(atlas, height, width) return "[" .. atlas .. " " .. height .. "x" .. width .. "]" end })
 	eq(ns.Rows.Line({ welcomesNew = true, source = "listing" }, { name = "Ann Oak", age = "20s", reasons = {} }):find("Ann Oak [newplayerchat-chaticon-newcomer 15x15]", 1, true), 1)
 end)
@@ -185,7 +200,7 @@ end)
 local function tContains(lines, wanted) for _, line in ipairs(lines) do if line == wanted then return true end end return false end
 test("in a raid's tooltip each role says its classes, unless that is switched off", function()
 	local lines = {}
-	local ns, game = load_addon({ "Core", "Text", "Data", "People", "Access", "Rows" }, {
+	local ns, game = load_addon({ "Core", "Text", "Data", "People", "Access", "Gear", "Rows" }, {
 		GameTooltip = { AddDoubleLine = function(_, left, right) lines[#lines + 1] = left .. ": " .. right end, SetOwner = function() end, Show = function() end },
 		GameTooltip_SetTitle = function() end, GameTooltip_AddBlankLineToTooltip = function() end, GameTooltip_AddHighlightLine = function() end, GameTooltip_AddInstructionLine = function() end,
 		GameTooltip_AddNormalLine = function(_, line) lines[#lines + 1] = line end, GetClassColorObj = function() end, LOCALIZED_CLASS_NAMES_MALE = {},
@@ -202,7 +217,7 @@ test("in a raid's tooltip each role says its classes, unless that is switched of
 	eq({ tContains(lines, "1 tank, 0 healer, 4 damage"), tContains(lines, "tank (1): warrior 1") }, { true, false })
 end)
 test("a row and its tooltip say how the group wants to play, in the game's own word", function()
-	local ns = load_addon({ "Core", "Text", "Data", "People", "Access", "Rows" }, { GetClassColorObj = function() end, GROUP_FINDER_GENERAL_PLAYSTYLE2 = "Relaxed" })
+	local ns = load_addon({ "Core", "Text", "Data", "People", "Access", "Gear", "Rows" }, { GetClassColorObj = function() end, GROUP_FINDER_GENERAL_PLAYSTYLE2 = "Relaxed" })
 	local entry = { playstyle = 2, source = "listing", kind = "group", name = "Ann Oak", activities = {}, at = 980 }
 	local text = ns.Rows.Text(entry, {}, 1000)
 	eq(ns.Rows.Line(entry, text):find("Relaxed", 1, true) ~= nil, true)
@@ -211,7 +226,7 @@ test("a row and its tooltip say how the group wants to play, in the game's own w
 	eq(ns.Rows.Text(entry, {}, 1000).facts, "20s ago")
 end)
 test("what fits the player stands before playstyle, level and place, so a narrow row cuts those", function()
-	local ns = load_addon({ "Core", "Text", "Data", "People", "Access", "Rows" }, { GetClassColorObj = function() end, GROUP_FINDER_GENERAL_PLAYSTYLE2 = "Relaxed" })
+	local ns = load_addon({ "Core", "Text", "Data", "People", "Access", "Gear", "Rows" }, { GetClassColorObj = function() end, GROUP_FINDER_GENERAL_PLAYSTYLE2 = "Relaxed" })
 	ns.Activities = { Info = function() end }
 	local function line(fields, reasons)
 		fields.playstyle, fields.source, fields.name, fields.activities, fields.at = 2, "listing", "Ann Oak", {}, 980

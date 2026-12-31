@@ -29,12 +29,14 @@ local ROLE_ATLASES = {
 -- How full a group is, from sand to green. No red: it is hard to read on the dark rows.
 local SAND = "|cffc8bda8%s|r"
 local FULLNESS = { { 0.8, "|cff7ddc5a%s|r" }, { 0.6, "|cffffd24a%s|r" }, { 0.4, "|cffe8d27a%s|r" } }
+local NEWS = "|cff7ddc5a%s|r" -- on a button: they answered
 local OPEN_SLOT_ALPHA, FADED_ALPHA = 0.6, 0.8
 local SLOT_TOP, LONE_SLOT_TOP = -8, -18 -- a player's role has nothing below it and stands beside the button
 local SLOT_WIDTH, BUTTON_WIDTH, GAP = 18, 114, 6
 local LABEL_FOR = 5 -- seconds
 local LABEL_GAP, LABEL_GLOW = 6, 20 -- the label's frame reaches this far around its word
 local CLASS_ICON_SIZE, CLASS_ATLAS = 16, "groupfinder-icon-class-"
+local DARK_COLOR, LIGHTEN = 0.45, 0.3
 Rows.ROLE_ATLASES = ROLE_ATLASES
 
 -- What a row says
@@ -136,7 +138,7 @@ local function NewcomerIcon()
 end
 
 -- The second line, cut at its end when it is too long. What someone wrote says more than our
--- reasons, which the tooltip repeats. Only a quest of the player's own stays. What fits the player
+-- reasons, which the tooltip repeats. Only a quest of the player's own and the gear stay. What fits the player
 -- comes before what is only good to know, because a narrow row cuts the end.
 function Rows.Line(entry, text)
 	local parts = { Rows.WithClass(text.name, entry.class) .. (entry.welcomesNew and " " .. NewcomerIcon() or "") }
@@ -146,10 +148,11 @@ function Rows.Line(entry, text)
 	local place = entry.zone and L.IN_ZONE:format(entry.zone)
 	local others, lacks = entry.rank and entry.rank.others, entry.rank and entry.rank.lacks
 	local hasWords = entry.whisper or entry.chatText
+	local gear, hasGear = entry.rank and entry.rank.gear, entry.rank and entry.rank.hasGear
 	for _, reason in ipairs(text.reasons) do
 		-- Unless every level is shown, each row is for the player's level. Of a player the level itself is there.
-		if (reason == L.YOUR_QUEST or not hasWords) and reason ~= L.RIGHT_LEVEL and (reason ~= L.YOUR_LEVEL or ns.Character("allLevels")) then
-			local isQuiet = BACKGROUND[reason] or reason == place or reason == others or reason == lacks
+		if (reason == L.YOUR_QUEST or reason == gear or not hasWords) and reason ~= L.RIGHT_LEVEL and (reason ~= L.YOUR_LEVEL or ns.Character("allLevels")) then
+			local isQuiet = BACKGROUND[reason] or reason == place or reason == others or reason == lacks or (reason == gear and hasGear)
 			table.insert(isQuiet and quiet or parts, reason)
 		end
 	end
@@ -259,6 +262,15 @@ end
 
 -- Drawing a row
 
+-- Shaman blue is too dark for our brown. Blended with white it still reads as the same blue.
+local function Lightened(color)
+	local r, g, b = color:GetRGB()
+	if 0.2126 * r + 0.7152 * g + 0.0722 * b >= DARK_COLOR then
+		return color
+	end
+	return CreateColor(r + (1 - r) * LIGHTEN, g + (1 - g) * LIGHTEN, b + (1 - b) * LIGHTEN)
+end
+
 -- The icon says the class to those who cannot tell the colors apart.
 function Rows.WithClass(name, class)
 	local color = class and GetClassColorObj(class)
@@ -266,7 +278,7 @@ function Rows.WithClass(name, class)
 		return name
 	end
 	local icon = CreateAtlasMarkup(CLASS_ATLAS .. class:lower(), CLASS_ICON_SIZE, CLASS_ICON_SIZE)
-	return icon .. " " .. color:WrapTextInColorCode(name)
+	return icon .. " " .. Lightened(color):WrapTextInColorCode(name)
 end
 
 function Rows.FillHeader(header, item)
@@ -364,7 +376,7 @@ function Rows.Fill(row, item, now, selectedID, isWide)
 	PlaceSize(row, text.size, #slots)
 	PlaceLabel(row, IsFresh(item, now))
 	local action = ns.Contacts.Action(entry, time())
-	row.Action:SetText(action.text)
+	row.Action:SetText(item.gone and L.GONE_SHORT or action.isNews and NEWS:format(action.text) or action.text)
 	row.Action:SetEnabled(action.enabled and not item.gone)
 	row.Selected:SetShown(item.id == selectedID)
 	row:SetAlpha((entry.faded or item.gone) and FADED_ALPHA or 1)

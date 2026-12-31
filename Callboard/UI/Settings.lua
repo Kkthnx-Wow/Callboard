@@ -19,8 +19,10 @@ local LINKS = {
 }
 local category
 
-local function AddCheckbox(key, name, tip)
-	local setting = Settings.RegisterProxySetting(category, "Callboard_" .. key, "boolean", name, ns.AccountDefault(key),
+local GEAR_CHOICES = { "off", "score", "level", "both" }
+
+local function Register(key, kind, name)
+	return Settings.RegisterProxySetting(category, "Callboard_" .. key, kind, name, ns.AccountDefault(key),
 		function()
 			return ns.Account(key)
 		end,
@@ -28,7 +30,25 @@ local function AddCheckbox(key, name, tip)
 			ns.SetAccount(key, value)
 			ns.Fire("SETTING_CHANGED", key)
 		end)
-	Settings.CreateCheckbox(category, setting, tip)
+end
+
+local function AddCheckbox(key, name, tip)
+	return Settings.CreateCheckbox(category, Register(key, "boolean", name), tip)
+end
+
+-- Greys out a line while the checkbox it belongs to is off.
+local function DependOn(line, parent, key)
+	line:SetParentInitializer(parent, function()
+		return ns.Account(key)
+	end)
+end
+
+local function GearChoices()
+	local container = Settings.CreateControlTextContainer()
+	for _, choice in ipairs(GEAR_CHOICES) do
+		container:Add(choice, L.GEAR_CHOICES[choice])
+	end
+	return container:GetData()
 end
 
 -- An empty message means the prepared ones.
@@ -96,22 +116,25 @@ local function Build()
 		layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(name))
 	end
 	local function AddButton(name, text, onClick, tip)
-		layout:AddInitializer(CreateSettingsButtonInitializer(name, text, onClick, tip, true))
+		local line = CreateSettingsButtonInitializer(name, text, onClick, tip, true)
+		layout:AddInitializer(line)
+		return line
 	end
 
 	AddHeader(L.ALERTS)
-	AddCheckbox("alerts", L.ALERTS_ON, L.ALERTS_TIP)
-	AddCheckbox("alertSound", L.ALERT_SOUND, L.ALERT_SOUND_TIP)
-	AddCheckbox("alertFlash", L.ALERT_FLASH, L.ALERT_FLASH_TIP)
+	local alerts = AddCheckbox("alerts", L.ALERTS_ON, L.ALERTS_TIP)
+	DependOn(AddCheckbox("alertSound", L.ALERT_SOUND, L.ALERT_SOUND_TIP), alerts, "alerts")
+	DependOn(AddCheckbox("alertFlash", L.ALERT_FLASH, L.ALERT_FLASH_TIP), alerts, "alerts")
 
 	AddHeader(L.MESSAGES)
 	AddButton(L.ASK_MESSAGE, L.EDIT, function()
 		EditMessage("askMessage", L.ASK_MESSAGE, "group")
 	end, L.ASK_MESSAGE_TIP)
-	AddCheckbox("inviteWhisper", L.INVITE_WHISPER, L.INVITE_WHISPER_TIP)
-	AddButton(L.INVITE_MESSAGE, L.EDIT, function()
+	Settings.CreateDropdown(category, Register("gearInWhispers", "string", L.GEAR_WHISPER), GearChoices, L.GEAR_WHISPER_TIP)
+	local inviteWhisper = AddCheckbox("inviteWhisper", L.INVITE_WHISPER, L.INVITE_WHISPER_TIP)
+	DependOn(AddButton(L.INVITE_MESSAGE, L.EDIT, function()
 		EditMessage("inviteMessage", L.INVITE_MESSAGE, "player")
-	end, L.INVITE_MESSAGE_TIP)
+	end, L.INVITE_MESSAGE_TIP), inviteWhisper, "inviteWhisper")
 
 	AddHeader(L.LIST_AND_WINDOW)
 	AddCheckbox("readChat", L.READ_CHAT, L.READ_CHAT_TIP)

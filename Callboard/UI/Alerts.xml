@@ -39,18 +39,39 @@
 					</Anchors>
 				</Texture>
 			</Layer>
+			<!-- The place stands on the frame's upper strip, the rest in its dark field. -->
 			<Layer level="ARTWORK">
-				<FontString parentKey="Title" inherits="GameFontNormal" wordwrap="false" maxLines="1">
+				<FontString parentKey="Title" inherits="GameFontNormal" justifyH="LEFT" wordwrap="false" maxLines="1">
 					<Size x="0" y="16"/>
 					<Anchors>
-						<Anchor point="TOPLEFT" x="98" y="-15"/>
-						<Anchor point="TOPRIGHT" x="-24" y="-15"/>
+						<Anchor point="TOPLEFT" x="96" y="-14"/>
+						<Anchor point="TOPRIGHT" x="-29" y="-14"/>
 					</Anchors>
 				</FontString>
-				<FontString parentKey="Name" inherits="GameFontHighlightSmall" justifyH="CENTER" justifyV="MIDDLE" maxLines="3">
+				<FontString parentKey="Count" inherits="GameFontHighlightSmall" justifyH="RIGHT" wordwrap="false" maxLines="1">
+					<Size x="0" y="16"/>
 					<Anchors>
-						<Anchor point="TOPLEFT" x="98" y="-33"/>
-						<Anchor point="BOTTOMRIGHT" x="-24" y="15"/>
+						<Anchor point="TOPRIGHT" x="-29" y="-36"/>
+					</Anchors>
+				</FontString>
+				<FontString parentKey="Name" inherits="GameFontHighlight" justifyH="LEFT" wordwrap="false" maxLines="1">
+					<Size x="0" y="16"/>
+					<Anchors>
+						<Anchor point="TOPLEFT" x="96" y="-36"/>
+						<Anchor point="TOPRIGHT" relativeKey="$parent.Count" relativePoint="TOPLEFT" x="-6" y="0"/>
+					</Anchors>
+				</FontString>
+				<FontString parentKey="Why" inherits="GameFontHighlightSmall" justifyH="LEFT" wordwrap="false" maxLines="1">
+					<Size x="0" y="16"/>
+					<Anchors>
+						<Anchor point="TOPLEFT" x="96" y="-53"/>
+						<Anchor point="TOPRIGHT" x="-29" y="-53"/>
+					</Anchors>
+				</FontString>
+				<FontString parentKey="Tip" inherits="GameFontHighlightSmall" justifyH="LEFT" justifyV="MIDDLE" maxLines="2">
+					<Anchors>
+						<Anchor point="TOPLEFT" x="96" y="-36"/>
+						<Anchor point="BOTTOMRIGHT" x="-29" y="20"/>
 					</Anchors>
 				</FontString>
 			</Layer>

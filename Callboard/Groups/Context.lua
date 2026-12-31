@@ -65,13 +65,14 @@ function Context.AllPicks()
 end
 
 -- The size of the group being filled, if the picks, or else all that is searched, agree on one.
-local function TargetSize()
+local function TargetSize(category)
+	category = category or ns.Character("category")
 	local ids = {}
-	for id in pairs(Context.Picks()) do
+	for id in pairs(ns.Character("picks")[category or 0] or {}) do
 		ids[#ids + 1] = id
 	end
 	if #ids == 0 then
-		ids = ns.Activities.InCategory(ns.Character("category"), not ns.Character("allLevels") and UnitLevel("player") or nil)
+		ids = ns.Activities.InCategory(category, not ns.Character("allLevels") and UnitLevel("player") or nil)
 	end
 	local size
 	for _, id in ipairs(ids) do
@@ -113,19 +114,19 @@ local function FilledRoles(myRoles)
 	return filled
 end
 
-local function Needs(myRoles)
+local function Needs(myRoles, category)
 	if manualNeeds then
 		return manualNeeds
 	end
 	if IsInRaid() then
 		return nil
 	end
-	return ns.Board.Missing(FilledRoles(myRoles), TargetSize())
+	return ns.Board.Missing(FilledRoles(myRoles), TargetSize(category))
 end
 
--- The roles the player's group still needs, or nil when that is not known.
-function Context.Needs()
-	return Needs(Context.Roles())
+-- The roles the player's group still needs, or nil when that is not known. Without a category: for the chosen one.
+function Context.Needs(category)
+	return Needs(Context.Roles(), category)
 end
 
 function Context.OpenSpots()
@@ -248,6 +249,10 @@ end
 
 function Context.ToggleClass(class)
 	ToggleIn("classes", class)
+end
+
+function Context.ToggleGroupClass(class)
+	ToggleIn("hasClasses", class)
 end
 
 function Context.TogglePlaystyle(playstyle)

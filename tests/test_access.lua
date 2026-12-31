@@ -10,7 +10,7 @@ local SCHOLO, ONYXIA, DEADMINES = 797, 838, 799
 
 local function setup(items, saved)
 	local asked = { count = 0, raids = 0 }
-	local ns, game = load_addon({ "Core", "Text", "Data", "People", "Access", "Board" }, {
+	local ns, game = load_addon({ "Core", "Text", "Data", "People", "Access", "Gear", "Board" }, {
 		C_Item = {
 			GetItemCount = function(id, withBank) asked.count = asked.count + 1 return items[id] or (withBank and items["bank" .. id]) or 0 end,
 			GetItemNameByID = function(id) return id == 16309 and items.named ~= false and "Drakefire Amulet" or nil end,

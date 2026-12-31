@@ -9,7 +9,7 @@
 local function setup(options)
 	local o = options or {}
 	o.units = o.units or {}
-	local ns, game = load_addon({ "Core", "Text", "Data", "People", "Access", "Board", "Context" }, {
+	local ns, game = load_addon({ "Core", "Text", "Data", "People", "Access", "Gear", "Board", "Context" }, {
 		GetCurrentRegionName = function() return "EU" end, UnitLevel = function() return 58 end, UnitClass = function() return "Priest", "PRIEST" end, GetRealZoneText = function() return "Durotar" end,
 		IsInGroup = function() return next(o.units) ~= nil end, IsInRaid = function() return o.raid or false end,
 		UnitIsGroupLeader = function() return o.leader or false end, UnitIsGroupAssistant = function() return false end,

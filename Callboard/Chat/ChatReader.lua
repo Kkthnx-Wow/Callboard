@@ -29,7 +29,7 @@ end
 
 local ROLE_OF = {}
 for role, words in pairs({
-	tank = "tank tanks tanking tnak offtank mt ot prot protection",
+	tank = "tank tanks tanking tnak tanky offtank mt ot prot protection",
 	healer = "heal heals healer healers healr heler healz heala healing holy resto disc",
 	dps = "dps dpser dpsers deeps dd dds damage dmg mage mages rogue rogues warlock warlocks lock locks hunter hunters fury arms ret ele enh enhance boomkin boomie balance shadow spriest",
 }) do
@@ -51,9 +51,12 @@ local HAS = Set("have has got with im am")
 -- After "need 2 more": people. Any other word is a thing somebody collects.
 local PEOPLE = Set("for to then and or any pst whisper inv people ppl person player players at in with dm guy guys warrior warriors priest priests druid druids paladin paladins shaman shamans melee ranged caster casters")
 -- Words of a call that do not say what it is for.
-local CALL = Set("need more group looking please whisper anything level anyone invite tonight dungeon dungeons warrior priest druid paladin shaman")
+local CALL = Set("need want wanna more group looking please whisper anything level anyone invite tonight dungeon dungeons warrior priest druid paladin shaman")
 -- What such a call can be for that is no place or monster in the zone.
 local NOT_HERE = Set("wsg warsong arathi alterac battleground battlegrounds bgs pvp arena duel duels enchanter enchanting blacksmith blacksmithing alchemist alchemy tailor tailoring leatherworker leatherworking engineer engineering crafter lockpick lockpicking summon port portal")
+-- Classes that are also a role somebody can be looking for. The others stand with their role above.
+local CLASS = Set("warrior priest druid paladin pally shaman shammy")
+local ADVISED = Set("you u youll")
 local ANYONE = Set("anyone anybody any1")
 local NO_RUN = Set("buff buffs head heart key keys summon summons portal portals mount orb orbs") -- "scholo key anyone?"
 local TALK = Set("is isnt was wasnt would wont does doesnt has should") -- "LFG is broken"
@@ -88,7 +91,7 @@ local SHORT = {
 	["cath"] = "Scarlet Cathedral", ["cathedral"] = "Scarlet Cathedral",
 	["ulda"] = "Uldaman", ["uld"] = "Uldaman", ["zf"] = "Zul'Farrak", ["zul farrak"] = "Zul'Farrak", ["zulfarak"] = "Zul'Farrak", ["zf gy"] = "Zul'Farrak", ["zf graveyard"] = "Zul'Farrak", ["zulfarrak gy"] = "Zul'Farrak", ["zulfarrak graveyard"] = "Zul'Farrak",
 	["mara"] = "Maraudon", ["princess run"] = "Maraudon", ["st"] = "Sunken Temple",
-	["brd"] = "Blackrock Depths", ["mc attunement"] = "Blackrock Depths", ["attunement to the core"] = "Blackrock Depths", ["mc attune"] = "Blackrock Depths", ["ony attunement"] = "Blackrock Depths", ["ony attune"] = "Blackrock Depths", ["jailbreak"] = "Blackrock Depths",
+	["brd"] = "Blackrock Depths", ["blackrock depth"] = "Blackrock Depths", ["blackrock dephts"] = "Blackrock Depths", ["blackrock deeps"] = "Blackrock Depths", ["mc attunement"] = "Blackrock Depths", ["attunement to the core"] = "Blackrock Depths", ["mc attune"] = "Blackrock Depths", ["ony attunement"] = "Blackrock Depths", ["ony attune"] = "Blackrock Depths", ["jailbreak"] = "Blackrock Depths",
 	["brs"] = "Lower Blackrock Spire;Upper Blackrock Spire", ["blackrock spire"] = "Lower Blackrock Spire;Upper Blackrock Spire",
 	["lbrs"] = "Lower Blackrock Spire", ["lower brs"] = "Lower Blackrock Spire", ["ubrs"] = "Upper Blackrock Spire", ["upper brs"] = "Upper Blackrock Spire", ["jed"] = "Upper Blackrock Spire", ["rend"] = "Upper Blackrock Spire",
 	["dire maul"] = MAUL,
@@ -111,7 +114,7 @@ local SHORT = {
 local STEMS = { [" scholo%a+ "] = " scholo ", [" gnomer%a+ "] = " gnomer ", [" strath%a* "] = " strat " }
 -- "dm" as in "message me".
 local MESSAGE_ME = { "dm me", "dm for", "dm pls", "dm plz", "dm please", "dm to", "dm if", "dm or pst", "dm or whisper", "pst or dm", "whisper or dm", "inv or dm", "msg or dm", "dm or msg", "w or dm", "send dm", "a dm", "dms" }
-local ELSEWHERE = { "mount hyjal", "mt hyjal", "barrow den", "barrow dens", "kodo graveyard", "dead mans", "mc attuned", "ony attuned" } -- what only sounds like a dungeon or part of one
+local ELSEWHERE = { "mount hyjal", "mt hyjal", "barrow den", "barrow dens", "kodo graveyard", "dead mans", "mc attuned", "ony attuned", "ony key", "onyxia key" } -- what only sounds like a dungeon or part of one
 
 -- With one of these words, "hyjal" alone is the zone and not the raid.
 local ZONE_WORDS = { "in hyjal", "quest", "quests", "daily", "dailies", "elite", "elites", "rep", "demons" }
@@ -254,6 +257,9 @@ local function FindActivities(words, level)
 	for stem, plain in pairs(STEMS) do
 		words = words:gsub(stem, plain)
 	end
+	if words:find(" brd ", 1, true) or words:find(" blackrock depths ", 1, true) then -- its princess is Moira, not Maraudon's
+		words = words:gsub(" princess run ", " run ")
+	end
 	local ids, found, several = {}, {}, {}
 	local function Take(named)
 		if #named > 1 and AnyKnown(named, found) then
@@ -355,6 +361,20 @@ end
 
 -- Is a role or "more" what "need" or "lf" is about?
 local function AsksForMembers(list, from)
+	if list[from]:find("^need") and (ADVISED[list[from - 1]] or (list[from - 1] == "i" and list[from - 2] == "do")) then
+		return false -- "you need a tank for that", "do I need a healer?"
+	end
+	local first = from + 1
+	if list[from] == "looking" and list[first] == "for" then
+		first = first + 1
+	end
+	if list[first] == "a" or list[first] == "another" then
+		first = first + 1
+	end
+	local before, after = list[from - 1], list[first + 1]
+	if CLASS[list[first]] and before ~= "you" and before ~= "u" and before ~= "i" and not GEAR[after] and after ~= "group" and after ~= "grp" and after ~= "trainer" then
+		return true -- "lf priest for scholo"
+	end
 	for i = from + 1, math.min(#list, from + LONGEST_CUE) do
 		local word = list[i]
 		if word == "group" or word == "grp" or word == "party" or word == "run" or (word == "can" and list[i - 1] ~= "who" and list[i - 1] ~= "that") then
@@ -421,7 +441,7 @@ local function UnusualIntent(words)
 	local wish = words:match(" whos? wants? to (%a+) ") or words:match(" whos? wanna (%a+) ") or words:match(" any%w+ like to (%a+) ")
 	local count, role = words:match(" (%d) (%a+) for ")
 	if JOINT[wish] or OffersRoom(words) or (count and ROLE_OF[role]) or words:find(" whos up for ") or words:find(" who is up for ") or words:find(" i can inv")
-		or words:find(" %d spots? ") or words:find(" %d %a+ spots? ") or words:find(" last spot ") or words:find(" group forming ") or words:find(" last one can be ") or IsShortGroup(words) or ROLE_OF[words:match(" any%w+ can (%a+) ") or words:match(" any%w+ who can (%a+) ") or ""] then
+		or words:find(" %d spots? ") or words:find(" %d %a+ spots? ") or words:find(" last spot ") or words:find(" group forming ") or words:find("^ forming .-gro?u?p ") or words:find(" last one can be ") or IsShortGroup(words) or ROLE_OF[words:match(" any%w+ can (%a+) ") or words:match(" any%w+ who can (%a+) ") or ""] then
 		return "group"
 	elseif ROLE_OF[words:match("^ can (%a+) ") or words:match(" i can (%a+) ") or words:match(" willing to (%a+) ") or words:match(" (%a+) available ") or ""] or IsHere(words)
 		or words:find(" room for an? ") or words:find(" room 4 an? ") or words:find(" inv%a* me to ") or words:find(" would love to ") or words:find(" any groups ") then
@@ -484,7 +504,7 @@ end
 
 -- "LFM hogger": a clear call, and a word that says what for.
 local function NamesSomething(words, list)
-	if not (words:find(" lfm ", 1, true) or words:find(" lfg ", 1, true) or words:find(" lf ?%dm? ")) then
+	if not (words:find(" lfm ", 1, true) or words:find(" lfg ", 1, true) or words:find(" lf ?%dm? ") or words:find(" any%w+ want to group ") or words:find(" any%w+ wanna group ")) then
 		return false
 	end
 	local named = false
@@ -648,7 +668,8 @@ function ChatReader.Parse(text, level, zone)
 	if #ids == 0 or IsSale(rest, wants, HasAddress(words)) or (HasAddress(words) and not wants) or HasRealPrice(words) then
 		return nil
 	end
-	local entry = { kind = kind, source = "chat", activities = ids, chatText = text, zone = zone, isQuest = isQuest, quests = quests }
+	local entry = { kind = kind, source = "chat", activities = ids, chatText = text, zone = zone, isQuest = isQuest, quests = quests,
+		gear = ns.Gear.Read(numLinks > 0 and ChatReader.Clean(plain) or text, kind == "group") }
 	if kind == "player" then
 		entry.roles = OwnRoles(list)
 	else
@@ -700,8 +721,9 @@ local function OnPost(text, name, _, _, _, _, _, _, channel, _, lineID, guid)
 	local entry = text and ChatReader.Parse(text, UnitLevel("player"), ZoneOfChannel(channel))
 	if entry then
 		entry.lineID = Readable(lineID)
-		ns.Board.AddChat(AddWriter(entry, name, guid))
-		ns.Fire("CHAT_ADDED", entry)
+		if ns.Board.AddChat(AddWriter(entry, name, guid)) then
+			ns.Fire("CHAT_ADDED", entry)
+		end
 	end
 end
 
@@ -719,7 +741,7 @@ ns.RegisterEvent("CHAT_MSG_WHISPER", function(text, name, _, _, _, _, _, _, _, _
 	if #ids == 0 and own then
 		ids = CopyTable(Readable(own.activityIDs, {}))
 	end
-	local entry = { kind = "player", source = "whisper", activities = ids, roles = roles, whisper = text }
+	local entry = { kind = "player", source = "whisper", activities = ids, roles = roles, whisper = text, gear = ns.Gear.Read(text) }
 	ns.Board.AddWhisper(AddWriter(entry, name, guid), ns.Context.IsLeading() and isAboutGroup)
 end)
 

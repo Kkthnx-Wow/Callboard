@@ -47,7 +47,12 @@ function new_game(overrides)
 	env.GetNumGroupMembers = function() return 0 end
 	env.LFG_LIST_NEW_PLAYER_FRIENDLY_HEADER = "New Players Welcome"
 	env.SlashCmdList = {}
-	env.C_Item = { GetItemCount = function() return 0 end, GetItemNameByID = function() end, RequestLoadItemDataByID = function() end }
+	env.C_Item = { GetItemCount = function() return 0 end, GetItemNameByID = function() end, RequestLoadItemDataByID = function() end,
+		GetItemInfo = function() end, GetDetailedItemLevelInfo = function() end }
+	env.GetInventoryItemLink, env.GetInventoryItemID, env.GetInventoryItemTexture = function() end, function() end, function() end
+	env.GetAverageItemLevel = function() return 0, 0, 0 end
+	env.C_PaperDollInfo = { GetMinItemLevel = function() end }
+	env.UnitClass = function() return "Priest", "PRIEST" end
 	env.RequestRaidInfo, env.GetNumSavedInstances = function() end, function() return 0 end
 	env.debugprofilestop = function() return 0 end
 	env.C_Timer = {
@@ -66,7 +71,7 @@ function new_game(overrides)
 		AddOnRestrictionState = { Inactive = 0, Activating = 1, Active = 2 },
 	}
 	env.C_RestrictedActions = { GetAddOnRestrictionState = function() return env.restriction or 0 end }
-	env.UIErrorsFrame = { AddExternalErrorMessage = function(_, text) env.complaint = text end }
+	env.UIErrorsFrame = { AddExternalErrorMessage = function(_, text) env.complaint = text end, AddExternalWarningMessage = function(_, text) env.notice = text end }
 	env.TANK, env.HEALER, env.DAMAGER, env.UNKNOWN = "Tank", "Healer", "Damage", "Unknown"
 	env.GetCurrentRegionName = function() return "EU" end
 	env.errors = {}

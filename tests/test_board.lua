@@ -7,7 +7,7 @@
 ]]
 
 local function setup(saved)
-	local ns, game = load_addon({ "Core", "Text", "Data", "People", "Access", "Board" }, saved)
+	local ns, game = load_addon({ "Core", "Text", "Data", "People", "Access", "Gear", "Board" }, saved)
 	ns.Activities = { FitsLevel = function() return true end,
 		Info = function(id) return { id = id, category = id >= 100 and 114 or 2 } end }
 	return ns.Board, game, ns
@@ -227,6 +227,17 @@ test("the class filter keeps the chosen classes, unknown ones and all groups", f
 	eq({ n, names(result.groups) }, { { "Mage", "What" }, { "Group" } })
 	eq(board.ActiveFilters({ classes = { MAGE = true, PRIEST = true } }), 1)
 	eq(board.ActiveFilters({ classes = {} }), 0)
+end)
+test("groups can be asked to have certain classes, and what can't be told stays", function()
+	local board, _, ns = setup()
+	local classes, asked = { [1] = { MAGE = true, PRIEST = true }, [2] = { MAGE = true }, [3] = { MAGE = true } }, 0
+	ns.Listings = { Classes = function(e) asked = asked + 1 return classes[e.resultID], e.resultID == 3 end }
+	board.SetListings({ listing("Ann Oak", 1), listing("Bob Elm", 2), listing("Cy Ash", 3) }, 2, true)
+	board.AddChat(chat("Dee Fir", 880))
+	local filter = { hasClasses = { MAGE = true, PRIEST = true } }
+	eq(names(build(board, filter).groups), { "Ann Oak", "Cy Ash", "Dee Fir" })
+	build(board, filter)
+	eq({ asked, board.ActiveFilters(filter) }, { 3, 1 })
 end)
 test("a group with someone of my class can be left out, and is looked up once", function()
 	local board, _, ns = setup()
@@ -459,4 +470,16 @@ test("groups that need my role come before fuller ones that don't", function()
 	local rows = names(board.Build({ category = 2, picks = {}, roles = { dps = true }, level = 58, zone = "", now = 1000 }, {}, 1000).groups)
 	local first = { rows[1], rows[2] } table.sort(first)
 	eq({ #rows, first }, { 4, { "Cows Around", "Forever Kk" } })
+end)
+test("a listing keeps what only its leader's post says", function()
+	local b = setup()
+	local C = { category = 2, picks = {}, roles = { healer = true }, level = 58, zone = "", now = 1000 }
+	b.AddChat(chat("Ann Oak", 950, { wants = { tank = false, healer = true, dps = false } }))
+	b.SetListings({ listing("Ann Oak", 1, { numMembers = 20, maxMembers = 40 }) }, 2, true)
+	eq(b.Build(C, {}, 1000).groups[1].reasons[1], "needs healer")
+	C.roles, C.needs = {}, { tank = true, healer = false, dps = false }
+	b.AddChat(chat("Ann Oak", 950, { kind = "player", roles = { tank = true }, class = "WARRIOR", level = 58 }))
+	b.SetListings({ listing("Ann Oak", 1, { kind = "player", numMembers = 1 }) }, 2, true)
+	local row = b.Build(C, {}, 1000).players[1]
+	eq({ row.reasons[1], row.class, row.level }, { "tank", "WARRIOR", 58 })
 end)

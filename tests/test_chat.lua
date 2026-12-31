@@ -20,7 +20,7 @@ local function setup(options)
 		infos[p[1]] = { fullName = o.names and o.names[p[1]] or p[2], shortName = o.names and o.names[p[1]] or p[3], minLevelSuggestion = p[4], maxLevelSuggestion = p[5], maxNumPlayers = p[6] or 5 }
 		table.insert(ids[p[7] or 2], p[1])
 	end
-	local ns, game = load_addon({ "Core", "Text", "Data", "Activities", "People", "EnglishNames", "ChatReader" }, {
+	local ns, game = load_addon({ "Core", "Text", "Data", "Activities", "People", "Gear", "EnglishNames", "ChatReader" }, {
 		CallboardDB = o.account,
 		C_LFGList = {
 			GetAvailableCategories = function() return { 2, 114, 116 } end, GetLfgCategoryInfo = function(id) return { name = "C" .. id } end,
@@ -36,7 +36,7 @@ local function setup(options)
 		Constants = { CharacterNameSeparatorConsts = { CHARACTERNAME_SURNAME_SEPARATOR = " " } },
 	})
 	o.chats, o.whispers = {}, {}
-	ns.Board = { AddChat = function(e) o.chats[#o.chats + 1] = e end, AddWhisper = function(e, alone) o.whispers[#o.whispers + 1] = { e, alone } end,
+	ns.Board = { AddChat = function(e) o.chats[#o.chats + 1] = e return not o.drops end, AddWhisper = function(e, alone) o.whispers[#o.whispers + 1] = { e, alone } end,
 		ClearChat = function() o.cleared = true end }
 	ns.Context = { IsLeading = function() return o.leading or false end }
 	game.fire("PLAYER_LOGIN")
@@ -56,6 +56,10 @@ end
 local MAUL = "Dire Maul (East), Dire Maul (North), Dire Maul (West)"
 for _, case in ipairs({
 	{ "LF1M tank Scholo", 58, "group", "Scholomance", "tank" },
+	{ "LF priest for scholo", 58, "group", "Scholomance", "" },
+	{ "need druid scholo", 58, "group", "Scholomance", "" },
+	{ "priest LF scholo", 58, "player", "Scholomance", "" },
+	{ "forming scholo group, need tank", 58, "group", "Scholomance", "tank" },
 	{ "lfm strat need heals + 2 dps", 58, "group", "Stratholme (Main Gate), Stratholme (Service Gate)", "healer dps" },
 	{ "58 priest healer LFG scholo", 58, "player", "Scholomance", "healer" },
 	{ "LF2M DM", 19, "group", "Deadmines", "" },
@@ -450,4 +454,16 @@ test("a Hyjal post with a raid's size or the word raid is the raid, whatever els
 end)
 test("a comma after need group leaves the role to the writer", function()
 	eq(reads({ "need group, healer 60, scholo", "need group, tank for scholo", "scholo 4/5 need group healer" }), { "player healer", "player tank", "group healer" })
+end)
+test("advice and questions about roles are no posts", function()
+	local ns = setup()
+	for _, text in ipairs({ "you need a tank for strat imo", "do i need a healer for scholo?" }) do eq({ text, ns.ChatReader.Parse(text, 58) }, { text, nil }) end
+end)
+test("a post the board does not keep is not announced", function()
+	local ns, game, o = setup({ drops = true })
+	local told = 0
+	ns.On("CHAT_ADDED", function() told = told + 1 end)
+	game.fire("CHAT_MSG_CHANNEL", "LFM scholo need healer", "Ann Oak", "", "", "", "", "", "", "Trade", 0, 1, "G-1") eq({ #o.chats, told }, { 1, 0 })
+	o.drops = false
+	game.fire("CHAT_MSG_CHANNEL", "LFM scholo need healer", "Ann Oak", "", "", "", "", "", "", "Trade", 0, 1, "G-1") eq(told, 1)
 end)

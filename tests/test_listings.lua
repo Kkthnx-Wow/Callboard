@@ -8,7 +8,7 @@
 
 local function setup(results)
 	local searches = {}
-	local ns, game = load_addon({ "Core", "Text", "Data", "People", "Activities", "Access", "Board", "Listings" }, { C_LFGList = {
+	local ns, game = load_addon({ "Core", "Text", "Data", "People", "Activities", "Access", "Gear", "Board", "Listings" }, { C_LFGList = {
 		GetAvailableCategories = function() return { 2, 114 } end,
 		GetLfgCategoryInfo = function(id) return { name = "Category " .. id } end,
 		GetAvailableActivities = function(id) return id == 2 and { 7, 8 } or { 70 } end,
@@ -252,6 +252,11 @@ test("the classes in a group can be asked for, as far as they are readable", fun
 	local e = ns.Listings.Read(1)
 	eq({ ns.Listings.HasClass(e, "PRIEST"), ns.Listings.HasClass(e, "ROGUE"), ns.Listings.HasClass({ kind = "group" }, "MAGE") }, { true, false, false })
 end)
+test("the classes in a group are a set, and someone unreadable is told", function()
+	local ns = setup({ [1] = result("Ann Oak", { numMembers = 2, members = { { classFilename = "MAGE" }, { classFilename = "PRIEST" } } }), [2] = result("Bob Elm", { numMembers = 2, members = { { classFilename = "MAGE" }, { classFilename = SECRET } } }) })
+	eq({ ns.Listings.Classes(ns.Listings.Read(1)) }, { { MAGE = true, PRIEST = true }, false })
+	eq({ ns.Listings.Classes(ns.Listings.Read(2)) }, { { MAGE = true }, true })
+end)
 test("damage dealers of ranged classes are counted once", function()
 	local ns, game = setup({ [1] = result("Ann Oak", { numMembers = 4, members = { { classFilename = "MAGE", assignedRole = "DAMAGER" }, { classFilename = "ROGUE", assignedRole = "DAMAGER" }, { classFilename = "PRIEST", assignedRole = "HEALER" }, { classFilename = SECRET, assignedRole = "DAMAGER" } } }) })
 	local e = ns.Listings.Read(1)
@@ -330,4 +335,8 @@ end)
 test("a listing says how the group wants to play", function()
 	local ns = setup({ [1] = result("Ann Oak", { generalPlaystyle = 2 }), [2] = result("Bob Elm"), [3] = result("Cy Ash", { generalPlaystyle = SECRET }), [4] = result("Dee Fir", { generalPlaystyle = 0 }) })
 	eq({ ns.Listings.Read(1).playstyle, ns.Listings.Read(2).playstyle or "none", ns.Listings.Read(3).playstyle or "none", ns.Listings.Read(4).playstyle or "none" }, { 2, "none", "none", "none" })
+end)
+test("a full group needs nobody, also while a member has no role", function()
+	local ns = setup({ [1] = result("Ann Oak", { numMembers = 5, counts = { TANK = 1, HEALER = 0, DAMAGER = 3, NOROLE = 1 } }) })
+	eq(ns.Listings.Read(1).wants, { tank = false, healer = false, dps = false })
 end)

@@ -207,7 +207,8 @@ function Contacts.Action(entry, now)
 	elseif state == "invitedyou" and since < INVITE_OPEN then
 		problem = L.ACCEPT_INVITE
 	end
-	return { text = text, enabled = problem == nil, problem = problem, answers = state == "replied" }
+	return { text = text, enabled = problem == nil, problem = problem, answers = state == "replied",
+		isNews = text == L.STATES.replied or text == L.STATES.invitedyou }
 end
 
 -- Answers from people and the game
@@ -251,13 +252,20 @@ ns.RegisterEvent("CHAT_MSG_SYSTEM", function(text)
 	end
 end)
 
-ns.RegisterEvent("GROUP_ROSTER_UPDATE", function()
+local function NoticeJoined()
 	local prefix = IsInRaid() and "raid" or "party"
 	for i = 1, GetNumGroupMembers() do
 		local name = ns.People.FullName(prefix .. i)
 		if CurrentState(name) == "invitesent" then
 			SetState(name, "joined")
 		end
+	end
+end
+
+ns.RegisterEvent("GROUP_ROSTER_UPDATE", NoticeJoined)
+ns.RegisterEvent("UNIT_NAME_UPDATE", function(unit) -- names can load after their owners join
+	if unit:find("^party%d") or unit:find("^raid%d") then
+		NoticeJoined()
 	end
 end)
 

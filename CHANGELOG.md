@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.10.0
+
+Close the game completely before updating. This version has a new file that `/reload` doesn't find.
+
+- Ask can tell the leader your gear: "780 GS, 61 ilvl". It's off until you choose GearScore, item level or both under "Gear in whispers" in the settings. Point at Ask to see the whisper first.
+- Your own message gets the numbers too. To put them somewhere else in it, write `{gs}` or `{ilvl}`.
+- When someone writes their GearScore or item level in chat or a whisper, their row shows it. If a group's post asks for one, the row says "wants 750 GS", or "you're below 750 GS".
+- New filter "Group has these classes", for when you want a mage or a paladin along. Chat posts stay in the list, because they don't say who's in the group.
+- "List or post" and "Edit Listing" open Blizzard's window in a way that shouldn't get its search or your listing blocked. It opens on the tab you used last, so you may have to click the top tab yourself.
+- When a leader posts in chat and has a listing too, the row keeps what only the post said, such as "needs healer".
+- Alerts leave out posts whose group your filters hide. When you lead a group, they work for every place you picked, not only for the category that's open.
+- The alert popup is easier to read: place, name with group size and reason each have their own line, and it stays for seven seconds. Point at it to keep it open and see everything, including what they wrote.
+- Shaman names are a lighter blue, because the dark one was hard to read.
+- After a click on an alert, its row stays marked when the search finds the listing.
+- Opening the window searches when the chosen category wasn't searched yet, and the age of another category's search is no longer shown.
+- A full group no longer passes "Matches my roles". Someone you invited turns to "Joined" even if the game loads their name late.
+- The chat reader understands "LF priest for scholo" and "forming scholo group", and ignores "you need a tank for strat".
+- Greyed lines in the right-click menu say why. Hiding a player tells you so, and how to get them back.
+- A button beside the close button opens the settings, and so does `/cb options`. Settings that need another one are greyed while that one is off.
+- The button on a row turns green when someone replied or invited you, and says "Gone" when the listing is gone.
+
 ## 0.9.2
 
 - Callboard asks the game for its list of activities when that list is empty at login or when you open the window.
