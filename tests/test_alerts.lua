@@ -8,7 +8,7 @@
 
 local PLACES = {
 	[7] = { name = "Deadmines", category = 2, maxMembers = 5 }, [8] = { name = "Scholomance", category = 2, maxMembers = 5 },
-	[30] = { name = "Molten Core", category = 3, maxMembers = 40 },
+	[30] = { name = "Molten Core", category = 114, maxMembers = 40 },
 }
 local function setup(options)
 	local o = options or {}
@@ -19,7 +19,8 @@ local function setup(options)
 		CallboardCharDB = { category = 2, picks = o.picks or { [2] = { [7] = true, [8] = true } }, filters = o.filters },
 		C_LFGListRoles = { GetRoles = function() return { healer = true } end },
 		IsInGroup = function() return (o.members or 0) > 0 end, IsInRaid = function() return false end,
-		UnitIsGroupLeader = function() return false end, UnitIsGroupAssistant = function() return false end,
+		UnitGroupRolesAssigned = function() return "NONE" end, UnitExists = function(unit) return unit == "player" end,
+		UnitIsGroupLeader = function() return o.leader or false end, UnitIsGroupAssistant = function() return false end,
 		GetNumGroupMembers = function() return o.members or 0 end, UnitLevel = function() return 20 end, UnitClass = function() return "Priest", "PRIEST" end,
 		GetRealZoneText = function() return "Durotar" end, GetClassColorObj = function() end,
 		InCombatLockdown = function() return o.combat or false end, IsInInstance = function() return o.instance or false, "none" end,
@@ -104,11 +105,11 @@ test("the sound can be off", function()
 	eq({ #o.toasts, o.sounds }, { 1, 0 })
 end)
 test("a pick in a closed category still alerts, and its click opens that category", function()
-	local o, ns = setup({ picks = { [2] = {}, [3] = { [30] = true } } })
+	local o, ns = setup({ picks = { [2] = {}, [114] = { [30] = true } } })
 	o.found(group("Ann", 30))
 	eq(#o.toasts, 1)
 	o.toasts[1].scripts.OnClick(o.toasts[1], "LeftButton")
-	eq({ ns.Character("category"), o.opened, o.toasts[1].hidden }, { 3, { "P-Ann", "groups" }, true })
+	eq({ ns.Character("category"), o.opened, o.toasts[1].hidden }, { 114, { "P-Ann", "groups" }, true })
 end)
 test("a right click only closes the toast", function()
 	local o = setup()
@@ -131,7 +132,7 @@ test("nothing in combat, in an instance or with a full group", function()
 		eq({ #o.toasts, o.sounds }, { 0, 0 })
 	end
 	local o = setup({ members = 4 }) o.found(group("Ann")) eq(#o.toasts, 1)
-	o = setup({ members = 5, picks = { [3] = { [30] = true } } }) o.found(group("Ann", 30)) eq(#o.toasts, 1)
+	o = setup({ members = 5, picks = { [114] = { [30] = true } } }) o.found(group("Ann", 30)) eq(#o.toasts, 1)
 end)
 test("a toast that waited until combat is dropped", function()
 	local o = setup({ busy = true })
@@ -368,14 +369,14 @@ test("a fresh search cancels a pending update to the same party under an old ans
 end)
 
 test("a raid pick never makes a full five-player activity alert", function()
-	local o = setup({ members = 5, picks = { [2] = { [7] = true }, [3] = { [30] = true } } })
+	local o = setup({ members = 5, picks = { [2] = { [7] = true }, [114] = { [30] = true } } })
 	o.found(group("Ann"), group("Bob", 30))
 	eq(#o.toasts, 1)
 	eq(o.toasts[1].Title.text, "Molten Core")
 end)
 
 test("a full activity on a multi-activity row does not use up the smaller pick's alert", function()
-	local o = setup({ members = 5, picks = { [2] = { [7] = true }, [3] = { [30] = true } } })
+	local o = setup({ members = 5, picks = { [2] = { [7] = true }, [114] = { [30] = true } } })
 	local ann = group("Ann")
 	ann.activities = { 7, 30 }
 	o.found(ann)
@@ -489,4 +490,27 @@ test("a group that began to fit while I was in an instance is announced outside"
 	game.fire("PLAYER_ENTERING_WORLD")
 	game.wait(1)
 	eq(#o.toasts, 1)
+end)
+
+test("a picked raid alerts although the game does not say which role is open", function()
+	local function raid(name, more)
+		local entry = group(name, 30)
+		entry.wants, entry.numMembers, entry.maxMembers = nil, 20, 40
+		for key, value in pairs(more or {}) do entry[key] = value end
+		return entry
+	end
+	local picks = { [114] = { [30] = true } }
+	local o, ns, game = setup({ picks = picks })
+	o.found(raid("Ann"))
+	eq({ #o.toasts, o.toasts[1].Title.text }, { 1, "Molten Core" })
+	assert(o.toasts[1].Why.text ~= "")
+	say(ns, posted("Cy Elm", 30, { wants = false }))
+	game.wait(1)
+	eq(#o.toasts, 2)
+	o = setup({ picks = picks })
+	o.found(raid("Ann", { wants = { tank = false, healer = false, dps = false } })) -- full
+	eq(#o.toasts, 0)
+	o = setup({ picks = picks, members = 3, leader = true })
+	o.found(raid("Ann"))
+	eq(#o.toasts, 0)
 end)

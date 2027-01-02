@@ -14,6 +14,7 @@ local Board = {}
 ns.Board = Board
 
 local ROLES = { "tank", "healer", "dps" }
+local RAIDS = 114 -- the game's category
 local DUNGEON_SIZE = 5
 local AGE_STEP = 2
 local FADE_AFTER, DROP_AFTER = 300, 600
@@ -590,7 +591,21 @@ local function Merged(base, chat, whisper)
 	return entry
 end
 
--- Would the list show it, for a picked activity and with a fitting role?
+-- A raid has no fixed make-up, so the game never says which roles are open. Whoever leads a group is not looking for one.
+local function IsPickedRaid(entry, context)
+	if entry.kind ~= "group" or (context.leading and IsInGroup()) then
+		return false
+	end
+	for _, id in ipairs(entry.activities) do
+		local info = context.picks[id] and ns.Activities.Info(id)
+		if info and info.category == RAIDS then
+			return true
+		end
+	end
+	return false
+end
+
+-- Would the list show it, for a picked activity and with a fitting role? For a raid the role may be unknown.
 function Board.Matches(entry, context, filters)
 	local shown = entry.source == "chat" and Board.ShownAs(entry) or entry
 	if shown ~= entry and shown.kind == entry.kind then -- the row says what both know, so both decide
@@ -600,7 +615,8 @@ function Board.Matches(entry, context, filters)
 		return false
 	end
 	local rank = Rank(entry, context)
-	return rank[1] == YES and rank[2] == YES and Passes(entry, rank, filters, context)
+	local fitsRole = rank[2] == YES or (rank[2] == UNKNOWN and IsPickedRaid(entry, context))
+	return rank[1] == YES and fitsRole and Passes(entry, rank, filters, context)
 end
 
 local function InCategory(entry, categoryID)

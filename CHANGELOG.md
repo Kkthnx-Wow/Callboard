@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.2
+
+- Raids you picked can alert you even when nobody says which role is open. Callboard couldn't tell before and stayed silent. Full raids don't alert, and neither do raids while you lead a group of your own.
+
 ## 0.10.1
 
 - A chat post only goes to the channel you opened it for. If a new zone gave that number to another channel, Callboard tells you and sends nothing.
