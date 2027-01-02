@@ -434,6 +434,9 @@ local function InitAction(button, item)
 	button:SetScript("OnClick", function()
 		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
 		local action = Contacts.Action(item.entry, time())
+		if item.gone or not action.enabled then
+			return
+		end
 		if action.reports then
 			RowMenu.ReportAdvert(item.entry)
 		elseif action.answers then
@@ -541,9 +544,24 @@ end
 
 local POST_NOTE_HEIGHT = 32 -- two lines
 local posted = {} -- the player's last post and the facts it was written for
+-- Changing zones can give a channel's number to another one while the prompt is open.
+local function IsSameChannel(channelID, channelName)
+	local channels = { GetChannelList() }
+	for i = 1, #channels, 3 do
+		if channels[i] == channelID then
+			return channels[i + 1] == channelName and not channels[i + 2]
+		end
+	end
+	return false
+end
+
 local function PostIn(channelID, channelName)
 	local advert = ns.Messages.Advert(Context.Build(GetTime()))
 	Prompt.Show(L.POST_IN:format(channelName), posted.advert == advert and posted.text or advert, L.POST, function(text)
+		if not IsSameChannel(channelID, channelName) then
+			UIErrorsFrame:AddExternalErrorMessage(L.CHANNEL_CHANGED)
+			return false
+		end
 		posted.advert, posted.text = advert, text
 		return Contacts.Post(channelID, text)
 	end, function(text)

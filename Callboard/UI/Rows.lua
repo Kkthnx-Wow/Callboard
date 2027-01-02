@@ -34,6 +34,7 @@ local OPEN_SLOT_ALPHA, FADED_ALPHA = 0.6, 0.8
 local SLOT_TOP, LONE_SLOT_TOP = -8, -18 -- a player's role has nothing below it and stands beside the button
 local SLOT_WIDTH, BUTTON_WIDTH, GAP = 18, 114, 6
 local LABEL_FOR = 5 -- seconds
+local NEW_AGAIN = 600 -- seconds without a word; the next post counts as new
 local LABEL_GAP, LABEL_GLOW = 6, 20 -- the label's frame reaches this far around its word
 local CLASS_ICON_SIZE, CLASS_ATLAS = 16, "groupfinder-icon-class-"
 local DARK_COLOR, LIGHTEN = 0.45, 0.3
@@ -207,7 +208,7 @@ function Rows.Slots(entry)
 	return slots
 end
 
--- The one sentence the window has to say, if any. Second return: clearing the filters helps.
+-- The one sentence the window has to say, if any. Second return: what helps, "filters" or "levels".
 function Rows.Notice(result, state)
 	if state == "locked" then
 		return L.EMPTY_LOCKED
@@ -329,16 +330,23 @@ local function PlaceSize(row, size, slotCount)
 end
 
 -- When each row first carried the label, or false for one that was already there.
-local labeled = {}
+local labeled, postedAt = {}, {}
 
 ns.On("SEARCH_ANSWERED", function()
 	wipe(labeled)
+	wipe(postedAt)
 end)
 
 local function IsFresh(item, now)
 	local entry, since = item.entry, labeled[item.id]
+	local isPost = entry.source == "chat"
+	if isPost then
+		if postedAt[item.id] and entry.at - postedAt[item.id] >= NEW_AGAIN then
+			since = nil
+		end
+		postedAt[item.id] = entry.at
+	end
 	if since == nil then
-		local isPost = entry.source == "chat"
 		if entry.isNew or (isPost and now - entry.at < LABEL_FOR) then
 			since = now
 			C_Timer.After(LABEL_FOR, function() ns.Window.QueueRefresh() end)

@@ -140,6 +140,8 @@ for key, text in pairs({
 	},
 	NO_MESSAGES_NOW = "遊戲目前不允許插件傳送訊息。請等戰鬥結束後再試。",
 	TOO_SOON = "請稍等一下，再詢問或邀請其他人。",
+	CHANNEL_CHANGED = "頻道已變更或無法使用。請重新選擇頻道。",
+	ACTION_BLOCKED = "遊戲已阻擋此動作。請再試一次。",
 	ACCEPT_INVITE = "請在遊戲本身的視窗接受邀請。",
 	IN_MY_GROUP = "在你的隊伍裡",
 	ALREADY_IN_MY_GROUP = "已經在你的隊伍裡了。",

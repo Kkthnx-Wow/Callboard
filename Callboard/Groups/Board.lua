@@ -294,6 +294,22 @@ function Board.HasListing(resultID)
 	return listings[resultID] ~= nil
 end
 
+-- What a post or listing seen earlier says by now. Another search can give the same party another number.
+function Board.Current(entry)
+	if entry.source == "chat" then
+		return chats[entry.name]
+	end
+	local id, listing = Board.RowID(entry), listings[entry.resultID]
+	if listing and Board.RowID(listing) == id then
+		return listing
+	end
+	for _, other in pairs(listings) do
+		if Board.RowID(other) == id then
+			return other
+		end
+	end
+end
+
 -- After another search the same number can mean another group.
 function Board.IsListed(entry)
 	local listing = listings[entry.resultID]
@@ -347,14 +363,23 @@ function Board.AddChat(entry)
 	return true
 end
 
+-- Each number keeps the time it was told, so a later "inv?" does not make an old one look new.
+local function RememberGear(entry, before)
+	local gear, old = entry.gear or {}, before and before.gear or {}
+	entry.scoreAt = gear.score and entry.at or before and before.scoreAt
+	entry.levelAt = gear.level and entry.at or before and before.levelAt
+	local score, level = gear.score or old.score, gear.level or old.level
+	entry.gear = (score or level) and { score = score, level = level } or nil
+end
+
 -- What someone wrote joins the row they have. With standsAlone they get one without having any.
 function Board.AddWhisper(entry, standsAlone)
 	DropOld(whispers, entry.at)
 	local before = whispers[entry.name]
+	RememberGear(entry, before)
 	entry.standsAlone = standsAlone or (before and before.standsAlone) or false
 	if before then
 		entry.roles = entry.roles or before.roles
-		entry.gear = entry.gear or before.gear
 		if #entry.activities == 0 then
 			entry.activities = before.activities
 		end
@@ -518,6 +543,22 @@ local function Joined(a, b)
 	return both
 end
 
+-- The newer of what someone posted and whispered, number by number.
+local function PlayerGear(post, whisper)
+	local gear, told = post.gear, whisper.gear
+	if not gear or not told then
+		return gear or told
+	end
+	local score, level = gear.score, gear.level
+	if told.score and (not score or whisper.scoreAt >= post.at) then
+		score = told.score
+	end
+	if told.level and (not level or whisper.levelAt >= post.at) then
+		level = told.level
+	end
+	return { score = score, level = level }
+end
+
 -- Joins a listing or post with what else its writer said.
 local function Merged(base, chat, whisper)
 	if not chat and not whisper then
@@ -543,9 +584,7 @@ local function Merged(base, chat, whisper)
 		entry.class, entry.level = entry.class or whisper.class, entry.level or whisper.level
 		if entry.kind == "player" then
 			entry.roles = entry.roles or whisper.roles
-			if not entry.gear or (whisper.gear and whisper.at >= base.at) then
-				entry.gear = whisper.gear
-			end
+			entry.gear = PlayerGear(chat and chat.kind == "player" and chat or base, whisper)
 		end
 	end
 	return entry

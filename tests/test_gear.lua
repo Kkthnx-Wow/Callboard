@@ -195,3 +195,37 @@ test("only an item the player wears makes the gear be read again", function()
 	game.fire("ITEM_DATA_LOAD_RESULT", 999, true) eq(told, 0)
 	game.fire("ITEM_DATA_LOAD_RESULT", 1, true) eq(told, 1)
 end)
+
+local function whisperGear(board, at, values)
+	board.AddWhisper({ key = "Ann Oak", name = "Ann Oak", kind = "player", source = "whisper",
+		activities = {}, whisper = "inv?", at = at, gear = values }, true)
+end
+local function visibleGear(board, now)
+	return board.Build(CONTEXT, {}, now or 1000).players[1].gear
+end
+
+test("a listing date cannot let an old whisper replace newer gear from a post", function()
+	local board = setup({}).Board
+	board.SetListings({ { key = "Ann Oak", name = "Ann Oak", kind = "player", source = "listing", resultID = 1,
+		partyGUID = "P", activities = { 1 }, at = 700 } }, 2, true)
+	whisperGear(board, 900, { score = 650 })
+	board.AddChat(post("player", { score = 780 }))
+	eq(visibleGear(board), { score = 780 })
+end)
+
+test("a later 'inv?' cannot give an old score a new timestamp", function()
+	local board = setup({}).Board
+	whisperGear(board, 900, { score = 650 })
+	board.AddChat(post("player", { score = 780, level = 59 }))
+	whisperGear(board, 995)
+	eq(visibleGear(board), { score = 780, level = 59 })
+end)
+
+test("a score and item level sent separately both count and each keeps its own age", function()
+	local board = setup({}).Board
+	whisperGear(board, 900, { score = 650 })
+	whisperGear(board, 995, { level = 61 })
+	eq(visibleGear(board), { score = 650, level = 61 })
+	board.AddChat(post("player", { score = 780, level = 59 }))
+	eq(visibleGear(board), { score = 780, level = 61 })
+end)

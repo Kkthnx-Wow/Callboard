@@ -467,3 +467,48 @@ test("a post the board does not keep is not announced", function()
 	o.drops = false
 	game.fire("CHAT_MSG_CHANNEL", "LFM scholo need healer", "Ann Oak", "", "", "", "", "", "", "Trade", 0, 1, "G-1") eq(told, 1)
 end)
+
+test("an inventory question alone is not an invitation request", function()
+	local _, game, o = setup({ leading = true })
+	for _, text in ipairs({ "my inventory is packed", "invisible?", "invest in that", "inv?", "invite pls", "can you reinvite me?" }) do
+		game.fire("CHAT_MSG_WHISPER", text, "Ann Oak")
+	end
+	local alone = {}
+	for i, pair in ipairs(o.whispers) do alone[i] = pair[2] end
+	eq(alone, { false, false, false, true, true, true })
+end)
+
+test("an offer to invite for a linked quest needs an actual invitation word", function()
+	eq(read_in("Anyone else on " .. QUEST .. "? I can invite", "The Barrens"), { "group", "The Barrens" })
+	eq(read_in("I can investigate " .. QUEST, "The Barrens"), { "none" })
+	eq(read_in("I can investigate Scholo"), { "none" })
+end)
+
+test("a duo or trio invitation for a quest belongs in General", function()
+	eq(read_in("Anyone wanna duo " .. QUEST, "The Barrens"), { "group", "The Barrens" })
+	eq(read_in("Anyone want to trio " .. QUEST, "The Barrens"), { "group", "The Barrens" })
+	eq(read_in("Anyone wanna duo tomorrow?", "The Barrens"), { "none" })
+end)
+
+test("a quest request to group up is distinct from a question about a quest", function()
+	eq(read_in("Doing the harpy quests? Let's group up!", "The Barrens"), { "group", "The Barrens" })
+	eq(read_in("Anyone doing the harpy quests?", "The Barrens"), { "none" })
+end)
+
+test("two linked Scarlet wings do not turn a healer into an Arms player", function()
+	local ns = setup()
+	for _, call in ipairs({ "arms or cath", "cath or arms" }) do
+		local e = ns.ChatReader.Parse("healer lfg " .. call, 38)
+		eq({ #e.activities, roles(e.roles) }, { 2, "healer" })
+	end
+	eq(reads({ "arms warrior lfg scholo" }), { "player dps" })
+end)
+
+test("a group describing its own classes asks for the missing role", function()
+	eq(reads({ "Scholo anyone? We are a mage and rogue, no healer", "LFM Scholo we are looking for a tank" }),
+		{ "group healer", "group tank" })
+end)
+
+test("a meat shield is a tank, an ordinary shield is not", function()
+	eq(reads({ "LFM scholo need a meat shield", "LFM scholo looking for a shield" }), { "group tank", "group" })
+end)

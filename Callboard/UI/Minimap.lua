@@ -31,7 +31,7 @@ end
 local function AddCount()
 	local now = GetTime()
 	ns.Board.Expire(now)
-	local result = ns.Board.Build(ns.Context.Build(now), ns.Character("filters"), now)
+	local result = ns.Board.Build(ns.Context.Build(now), ns.Character("filters"), now, true)
 	if #result.groups + #result.players > 0 then
 		GameTooltip_AddHighlightLine(GameTooltip, L.MINIMAP_COUNT:format(#result.groups, #result.players))
 	end

@@ -61,7 +61,7 @@ local ANYONE = Set("anyone anybody any1")
 local NO_RUN = Set("buff buffs head heart key keys summon summons portal portals mount orb orbs") -- "scholo key anyone?"
 local TALK = Set("is isnt was wasnt would wont does doesnt has should") -- "LFG is broken"
 local FULL_SIZE = Set("5 10 20 40") -- "lf 5m" wants a group of five, "lf 24m" misses people
-local JOINT = Set("run do go come join group kill") -- "anyone want to ..."
+local JOINT = Set("run do go come join group kill duo trio") -- "anyone want to ..."
 local EVERYONE = Set("all every everything everyone")
 local BUT = Set("but except") -- "all but tank"
 local HERE = Set("here ready set") -- "healer ready": the group has one
@@ -132,7 +132,12 @@ end
 local function Normal(text)
 	text = text:lower():gsub("'", ""):gsub("\226\128\153", "")
 	text = text:gsub("(%d:%d%d) ?st%f[%A]", "%1") -- "19:30 st" is server time, not Sunken Temple
-	return " " .. text:gsub("[%c%p%s]+", " ") .. " "
+	text = " " .. text:gsub("[%c%p%s]+", " ") .. " "
+	-- Keep the two Scarlet wings together for both activity and role detection.
+	if text:find(" arms ", 1, true) then
+		text = text:gsub(" arms or cath ", " arms cath "):gsub(" cath or arms ", " cath arms ")
+	end
+	return text
 end
 
 -- A long word without vowels and double letters: "waling" and "wailing" are the same.
@@ -345,7 +350,7 @@ local function WantedRoles(list)
 	end
 	local set, own, has, asked = {}, {}, false, false -- own: named before anything was asked for, "healer lf tank"
 	for i, word in ipairs(list) do
-		if HAS[word] and not (word == "am" and (list[i - 1] or ""):find("^%d")) then -- "10 am"
+		if (HAS[word] or (word == "are" and list[i - 1] == "we")) and not (word == "am" and (list[i - 1] or ""):find("^%d")) then -- "10 am"
 			has = true
 		elseif NEEDS[word] or word == "room" or word:find("^lf%d") then
 			has, asked = false, true
@@ -436,11 +441,16 @@ local function IsShortGroup(words)
 	return count ~= nil and tonumber(count) < 5 and before ~= "all" and before ~= "the"
 end
 
+local function OffersInvite(words)
+	return words:find(" i can inv ", 1, true) or words:find(" i can invite ", 1, true)
+end
+
 -- For a post without the usual words.
 local function UnusualIntent(words)
 	local wish = words:match(" whos? wants? to (%a+) ") or words:match(" whos? wanna (%a+) ") or words:match(" any%w+ like to (%a+) ")
 	local count, role = words:match(" (%d) (%a+) for ")
-	if JOINT[wish] or OffersRoom(words) or (count and ROLE_OF[role]) or words:find(" whos up for ") or words:find(" who is up for ") or words:find(" i can inv")
+	if JOINT[wish] or OffersRoom(words) or (count and ROLE_OF[role]) or words:find(" whos up for ") or words:find(" who is up for ") or OffersInvite(words)
+		or (words:find(" lets group up ", 1, true) and words:find(" quests? "))
 		or words:find(" %d spots? ") or words:find(" %d %a+ spots? ") or words:find(" last spot ") or words:find(" group forming ") or words:find("^ forming .-gro?u?p ") or words:find(" last one can be ") or IsShortGroup(words) or ROLE_OF[words:match(" any%w+ can (%a+) ") or words:match(" any%w+ who can (%a+) ") or ""] then
 		return "group"
 	elseif ROLE_OF[words:match("^ can (%a+) ") or words:match(" i can (%a+) ") or words:match(" willing to (%a+) ") or words:match(" (%a+) available ") or ""] or IsHere(words)
@@ -578,6 +588,9 @@ end
 
 local function SplitWords(words)
 	local list = {}
+	if words:find(" meat shield ", 1, true) then
+		words = words:gsub(" meat shield ", " tank ")
+	end
 	for _, phrase in ipairs(NO_ROLE) do
 		words = words:gsub(" " .. phrase .. " ", " ")
 	end
@@ -610,7 +623,7 @@ local function IsAboutZone(words, list, hasQuest)
 		return true
 	elseif not hasQuest and not words:find(" quests? ") and not words:find(" elites? ") then
 		return false
-	elseif (hasQuest and words == " lf ") or CallsForHelp(words) or words:find(" lfm ", 1, true) or words:find(" lfg ", 1, true) or words:find(" lf ?%dm? ") or words:find(" lf more ", 1, true) or words:find(" need %d* ?ppl ") or words:find(" need %d* ?people ") then
+	elseif (hasQuest and (words == " lf " or OffersInvite(words))) or CallsForHelp(words) or words:find(" lfm ", 1, true) or words:find(" lfg ", 1, true) or words:find(" lf ?%dm? ") or words:find(" lf more ", 1, true) or words:find(" need %d* ?ppl ") or words:find(" need %d* ?people ") then
 		return true
 	end
 	for _, word in ipairs(list) do
@@ -665,7 +678,11 @@ function ChatReader.Parse(text, level, zone)
 		ids[1] = QuestActivity(zone)
 	end
 	local wants = kind == "group" and WantedRoles(list) or nil
-	if #ids == 0 or IsSale(rest, wants, HasAddress(words)) or (HasAddress(words) and not wants) or HasRealPrice(words) then
+	if #ids == 0 then
+		return nil
+	end
+	local address = HasAddress(words)
+	if IsSale(rest, wants, address) or (address and not wants) or HasRealPrice(words) then
 		return nil
 	end
 	local entry = { kind = kind, source = "chat", activities = ids, chatText = text, zone = zone, isQuest = isQuest, quests = quests,
@@ -704,8 +721,8 @@ end
 
 -- Returns text and name, unless the game hides them or they are the player's own.
 local function ReadMessage(text, name)
-	text, name = Readable(text), Readable(name)
-	if text and name and name ~= "" and ns.Account("readChat") and name ~= ns.People.FullName("player") then
+	text, name = Readable(text), ns.People.ContactName(name)
+	if text and name and ns.Account("readChat") and name ~= ns.People.FullName("player") then
 		return text, name
 	end
 end
@@ -737,7 +754,10 @@ ns.RegisterEvent("CHAT_MSG_WHISPER", function(text, name, _, _, _, _, _, _, _, _
 	local words = Normal(text)
 	local ids, own = FindActivities(words, UnitLevel("player")), C_LFGList.GetActiveEntryInfo()
 	local roles = OwnRoles(SplitWords(words))
-	local isAboutGroup = #ids > 0 or roles ~= nil or words:find(" inv", 1, true) ~= nil
+	-- Only whole requests count. "My inventory is full" is not an application.
+	local isAboutGroup = #ids > 0 or roles ~= nil or words:find(" inv ", 1, true) ~= nil
+		or words:find(" invite ", 1, true) ~= nil or words:find(" reinv ", 1, true) ~= nil
+		or words:find(" reinvite ", 1, true) ~= nil
 	if #ids == 0 and own then
 		ids = CopyTable(Readable(own.activityIDs, {}))
 	end

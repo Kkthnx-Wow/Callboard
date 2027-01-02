@@ -14,10 +14,12 @@ ns.Context = Context
 
 local QUESTS = 116 -- the game's category "Quests & Zones"
 
+local PARTY = { "player", "party1", "party2", "party3", "party4" }
 local ROLES = { "tank", "healer", "dps" }
 local ROLE_KEYS = { TANK = "tank", HEALER = "healer", DAMAGER = "dps" }
 
 local manualNeeds -- ticked by hand; forgotten when the group changes or the own listing ends, but kept through a raid
+local needsCategory, needsGroup -- what they were ticked for
 local searchedFor
 
 local function Changed()
@@ -102,7 +104,7 @@ local function FilledRoles(myRoles)
 		end
 		return filled
 	end
-	for _, unit in ipairs({ "player", "party1", "party2", "party3", "party4" }) do
+	for _, unit in ipairs(PARTY) do
 		if UnitExists(unit) then
 			local role = ROLE_KEYS[ns.Readable(UnitGroupRolesAssigned(unit), "NONE")]
 			if not role then
@@ -114,8 +116,20 @@ local function FilledRoles(myRoles)
 	return filled
 end
 
+-- Who is in the group and as what. Hand ticks hold as long as this stays the same.
+local function GroupMake()
+	local parts = {}
+	for i, unit in ipairs(PARTY) do
+		if UnitExists(unit) then
+			parts[#parts + 1] = ns.Readable(UnitGUID(unit), i) .. ns.Readable(UnitGroupRolesAssigned(unit), "")
+		end
+	end
+	table.sort(parts)
+	return table.concat(parts, " ")
+end
+
 local function Needs(myRoles, category)
-	if manualNeeds then
+	if manualNeeds and (category or ns.Character("category")) == needsCategory then
 		return manualNeeds
 	end
 	if IsInRaid() then
@@ -168,6 +182,7 @@ function Context.ToggleRole(role)
 		local needs = Needs(Context.Roles()) or { tank = false, healer = false, dps = false }
 		manualNeeds = { tank = needs.tank, healer = needs.healer, dps = needs.dps }
 		manualNeeds[role] = not manualNeeds[role]
+		needsCategory, needsGroup = ns.Character("category"), GroupMake()
 	else
 		local roles = Context.Roles()
 		roles[role] = not roles[role]
@@ -324,7 +339,9 @@ ns.On("SEARCH_LOST", function()
 end)
 
 local function GroupChanged()
-	if not IsInRaid() then
+	if IsInRaid() then
+		needsGroup = nil
+	elseif manualNeeds and GroupMake() ~= needsGroup then
 		manualNeeds = nil
 	end
 	ChangedByGame()

@@ -17,6 +17,7 @@ local PAUSE = 3 -- seconds between two searches, so clicks can't flood the game
 
 local state = "idle" -- "idle", "searching", "failed", "refused" or "locked"
 local pending -- category of our own running search
+local calling = false -- inside the game's search, where a block names itself or stays UNKNOWN()
 local wanted, answered -- what is searched, and what the last answer was about, as text
 local seen = {} -- the rows of that answer, true for those that were new in it
 local timeout, answeredAt
@@ -78,6 +79,11 @@ local function ReadRelation(info)
 end
 
 local function ReadFilled(entry)
+	-- The headcount can update before the breakdown. A full group has no vacancy.
+	local full = entry.maxMembers and entry.numMembers >= entry.maxMembers
+	if full then
+		entry.wants = { tank = false, healer = false, dps = false }
+	end
 	local counts = Readable(C_LFGList.GetSearchResultMemberCounts(entry.resultID))
 	local tank = counts and Readable(counts.TANK)
 	local healer = counts and Readable(counts.HEALER)
@@ -86,11 +92,14 @@ local function ReadFilled(entry)
 		return
 	end
 	entry.filled = { tank = tank, healer = healer, dps = dps }
-	entry.unassigned = Readable(counts.NOROLE, 0)
+	local missing = math.max(0, entry.numMembers - tank - healer - dps)
+	entry.unassigned = Readable(counts.NOROLE, missing)
+	if full then
+		entry.unassigned = math.max(entry.unassigned, missing)
+		return
+	end
 	entry.wants = Board.Missing(entry.filled, entry.maxMembers)
-	if entry.wants and entry.unassigned > 0 and entry.numMembers >= entry.maxMembers then
-		entry.wants = { tank = false, healer = false, dps = false }
-	elseif entry.wants and entry.unassigned > 0 then
+	if entry.wants and entry.unassigned > 0 then
 		-- Someone in the group has no role yet and may fill any open one.
 		for role, open in pairs(entry.wants) do
 			if open then
@@ -136,20 +145,20 @@ function Listings.Read(resultID)
 	end
 
 	local party = Readable(info.partyGUID)
-	if party and reported[party] then
+	if not party then
+		return nil, "hidden"
+	end
+	if reported[party] then
 		return nil, "gone"
 	end
 
 	local isPlayer = numMembers == 1
 	local leader = (isPlayer and C_LFGList.GetSearchResultPlayerInfo(resultID, 1)
 		or C_LFGList.GetSearchResultLeaderInfo(resultID)) or {}
-	local name, questID = Readable(info.leaderName), Readable(info.questID)
-	if name == "" then
-		name = nil
-	end
+	local name, questID = ns.People.ContactName(info.leaderName), Readable(info.questID)
 	local entry = {
-		key = name or info.partyGUID, name = name, source = "listing", kind = isPlayer and "player" or "group",
-		resultID = resultID, partyGUID = info.partyGUID,
+		key = name or party, name = name, source = "listing", kind = isPlayer and "player" or "group",
+		resultID = resultID, partyGUID = party,
 		activities = ReadActivities(info), numMembers = numMembers,
 		class = Readable(leader.classFilename), level = Readable(leader.level), zone = Readable(leader.areaName),
 		welcomesNew = Readable(info.newPlayerFriendly, false), playstyle = ReadPlaystyle(info),
@@ -175,7 +184,7 @@ function Listings.Members(entry)
 	local members = {}
 	for i = 1, entry.resultID and math.min(entry.numMembers, MOST_MEMBERS) or 0 do
 		local info = C_LFGList.GetSearchResultPlayerInfo(entry.resultID, i)
-		local name = info and Readable(info.name)
+		local name = info and ns.People.ContactName(info.name)
 		if name then
 			members[#members + 1] = {
 				name = name, class = Readable(info.classFilename), level = Readable(info.level),
@@ -240,11 +249,18 @@ local reporting, turnedDown, wentThrough = false, false, false
 local reportedAt -- while Blizzard's answer is awaited
 
 -- The number of a listing can pass to another group, its party can't.
-function Listings.IsStillThere(entry)
+function Listings.IsStillThere(entry, needsLeader)
 	local info = C_LFGList.GetSearchResultInfo(entry.resultID)
 	local party = info and not Readable(info.isDelisted, false) and Readable(info.partyGUID)
 	local leader = party and Readable(info.leaderName, "") or ""
-	return party and party == Readable(entry.partyGUID) and (leader == "" or not entry.name or leader == entry.name) or false
+	if not party or party ~= Readable(entry.partyGUID) then
+		return false
+	end
+	-- Reporting a party works before the leader loads. Asking or inviting needs a confirmed name.
+	if needsLeader then
+		return leader ~= "" and leader == entry.name
+	end
+	return leader == "" or not entry.name or leader == entry.name
 end
 
 -- To be called from a click. Returns "sent", "blocked", "failed", or "gone" when that listing is no longer there.
@@ -383,8 +399,10 @@ function Listings.Search(categoryID, activityIDs, languages)
 	pending, wanted = categoryID, SearchID(categoryID, activityIDs, languages)
 	timeout = C_Timer.NewTimer(ANSWER_TIMEOUT, Lost)
 	SetState("searching")
+	calling = true
 	C_LFGList.Search(categoryID, 0, 0, languages, false, nil, activityIDs)
-	if state == "refused" then
+	calling = false
+	if state == "refused" or state == "failed" then
 		return false
 	end
 	Rest()
@@ -392,13 +410,18 @@ function Listings.Search(categoryID, activityIDs, languages)
 end
 
 -- Comes from inside the call. Without this the window would wait for an answer in vain.
-ns.RegisterEvent("ADDON_ACTION_BLOCKED", function(addon, func)
-	if pending and addon == ADDON_NAME and func:find("Search", 1, true) then
+local function SearchBlocked(addon, func)
+	if pending and addon == ADDON_NAME and (calling or (func and func:find("Search", 1, true))) then
 		StopWaiting()
 		refused, resting = true, false
-		SetState("refused")
+		if state ~= "locked" then
+			SetState("refused")
+		end
 	end
-end)
+end
+
+ns.RegisterEvent("ADDON_ACTION_BLOCKED", SearchBlocked)
+ns.RegisterEvent("ADDON_ACTION_FORBIDDEN", SearchBlocked)
 
 ns.RegisterEvent("LFG_LIST_SEARCH_RESULTS_RECEIVED", function()
 	local categoryID = pending
@@ -439,10 +462,16 @@ ns.RegisterEvent("LFG_LIST_SEARCH_RESULT_UPDATED", function(resultID)
 	end
 end)
 
+local unlockTimer
+
 -- A boss fight hides every listing. The event comes just before the values are hidden.
 ns.RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED", function(kind, restriction)
 	if kind ~= Enum.AddOnRestrictionType.Chat then
 		return
+	end
+	if unlockTimer then
+		unlockTimer:Cancel()
+		unlockTimer = nil
 	end
 	if restriction ~= Enum.AddOnRestrictionState.Inactive then
 		if state ~= "locked" then
@@ -450,7 +479,8 @@ ns.RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED", function(kind, restriction)
 			SetState("locked")
 		end
 	elseif state == "locked" then
-		C_Timer.After(0, function()
+		unlockTimer = C_Timer.NewTimer(0, function()
+			unlockTimer = nil
 			local isNews = unread and lastOwn
 			SetState(pending and "searching" or "idle")
 			if lastCategory or unread then

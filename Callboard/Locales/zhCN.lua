@@ -140,6 +140,8 @@ for key, text in pairs({
 	},
 	NO_MESSAGES_NOW = "游戏目前禁止插件发送消息。请在战斗结束后重试。",
 	TOO_SOON = "请稍等片刻，再询问或邀请其他人。",
+	CHANNEL_CHANGED = "频道已更改或不可用。请重新选择频道。",
+	ACTION_BLOCKED = "游戏阻止了此操作。请重试。",
 	ACCEPT_INVITE = "请在游戏自带的窗口中接受邀请。",
 	IN_MY_GROUP = "在你的队伍中",
 	ALREADY_IN_MY_GROUP = "已经在你的队伍中。",

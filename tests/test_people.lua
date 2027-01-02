@@ -118,3 +118,59 @@ test("coming back right after a long evening together is the same evening", func
 	o.party = { "Ann Oak" } game.fire("GROUP_ROSTER_UPDATE")
 	eq(p.Known("Ann Oak").groups, 1)
 end)
+
+test("a hidden or loading surname never creates a first-name contact", function()
+	local last = SECRET
+	local ns, game = load_addon({ "Core", "Data", "People" }, {
+		UNKNOWNOBJECT = "Unknown", UnitName = function(unit)
+			if unit == "player" then return "Me", "Myself" end
+			return "Ann", last
+		end,
+		GetNumGroupMembers = function() return 2 end, IsInGroup = function() return true end,
+		IsInRaid = function() return false end, UnitLevel = function() return 35 end,
+		UnitExists = function(unit) return unit == "party1" end,
+	})
+	game.fire("GROUP_ROSTER_UPDATE")
+	eq(ns.People.Known("Ann"), nil)
+	last = "Unknown"
+	game.fire("UNIT_NAME_UPDATE", "party1")
+	eq(ns.People.Known("Ann Unknown"), nil)
+	last = "Oak"
+	game.fire("UNIT_NAME_UPDATE", "party1")
+	eq({ ns.People.InGroup("Ann Oak"), #ns.People.Recent(10) }, { true, 1 })
+end)
+
+test("an already combined full name stays intact while an empty first name is ignored", function()
+	local first, last = "Ann Oak", ""
+	local ns = load_addon({ "Core", "Data", "People" }, { UnitName = function() return first, last end })
+	eq(ns.People.FullName("party1"), "Ann Oak")
+	first, last = "", "Oak"
+	eq(ns.People.FullName("party1"), nil)
+end)
+
+test("a party of five has four party tokens and a raid includes the player", function()
+	local raid, seen = false, {}
+	local ns, game = load_addon({ "Core", "Data", "People" }, {
+		IsInRaid = function() return raid end, IsInGroup = function() return true end,
+		GetNumGroupMembers = function() return 5 end, UnitLevel = function() return 45 end,
+		UnitExists = function(unit) seen[unit] = true return true end,
+		UnitName = function(unit) if unit == "player" or unit == "raid1" then return "Me", "Myself" end return "Ann", unit end,
+	})
+	game.fire("GROUP_ROSTER_UPDATE")
+	eq({ #ns.People.Recent(10), seen.party5 }, { 4 })
+	raid = true
+	game.fire("GROUP_ROSTER_UPDATE")
+	eq({ ns.People.InGroup("Ann raid5"), ns.People.InGroup("Me Myself") }, { true, false })
+end)
+
+test("Forever uses the unmodified name, or waits until the surname is ready", function()
+	local last = nil
+	local ns = load_addon({ "Core", "Data", "People" }, {
+		RegionalUniqueNamesEnabled = function() return true end,
+		UnitName = function() return "Ann" end,
+		UnitNameUnmodified = function() return "Ann", last end,
+	})
+	eq(ns.People.FullName("party1"), nil)
+	last = "Oak"
+	eq(ns.People.FullName("party1"), "Ann Oak")
+end)

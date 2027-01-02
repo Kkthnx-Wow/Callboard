@@ -131,6 +131,8 @@ for key, text in pairs({
 	},
 	NO_MESSAGES_NOW = "지금은 게임에서 애드온 메시지를 차단하고 있습니다. 전투가 끝난 후 다시 시도하십시오.",
 	TOO_SOON = "다른 플레이어에게 문의하거나 초대하려면 잠시 기다려야 합니다.",
+	CHANNEL_CHANGED = "채널이 바뀌었거나 사용할 수 없습니다. 채널을 다시 선택하세요.",
+	ACTION_BLOCKED = "게임에서 이 동작을 차단했습니다. 다시 시도하세요.",
 	ACCEPT_INVITE = "게임의 초대 창에서 수락하십시오.",
 	IN_MY_GROUP = "내 파티원",
 	ALREADY_IN_MY_GROUP = "이미 내 파티에 있습니다.",

@@ -13,6 +13,7 @@ local Readable = ns.Readable
 local People = {}
 ns.People = People
 
+local SEPARATOR = Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR
 local SAME_GROUP = 7200 -- seen again within this many seconds counts as the same evening
 local KEEP = 90 * 86400
 
@@ -20,16 +21,35 @@ local members = {} -- names in the group right now, without the player
 local leftAt = {} -- when they were last seen leaving, by name
 local hasLooked = false
 
-function People.FullName(unit)
-	local first, last = UnitName(unit)
-	first, last = Readable(first), Readable(last)
-	if first == UNKNOWNOBJECT then -- not loaded yet
+-- Nil until the whole name is known. A first name alone can belong to someone else.
+function People.ContactName(name)
+	name = Readable(name)
+	if not name or name == "" or name == UNKNOWNOBJECT then
 		return nil
 	end
-	if first and last and last ~= "" then
-		return first .. Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR .. last
+	if RegionalUniqueNamesEnabled() then
+		local first, last = name:find(SEPARATOR, 1, true)
+		if not first or first == 1 or last == #name then
+			return nil
+		end
 	end
-	return first
+	return name
+end
+
+function People.FullName(unit)
+	local first, last = UnitNameUnmodified(unit)
+	if not canaccessvalue(first) or not canaccessvalue(last) or not first or first == "" then
+		return nil
+	end
+	local unknown = UNKNOWNOBJECT
+	if first == unknown or (last and last == unknown) then
+		return nil
+	end
+	if last and last ~= "" then
+		return first .. SEPARATOR .. last
+	end
+	-- Some responses already contain the joined full name.
+	return People.ContactName(first)
 end
 
 function People.InGroup(name)
@@ -123,12 +143,16 @@ local function LookAround()
 	local inInstance, kind = IsInInstance()
 	local isDungeon = inInstance and (kind == "party" or kind == "raid")
 	local place = isDungeon and Readable((GetInstanceInfo())) or nil
-	local prefix, me = IsInRaid() and "raid" or "party", People.FullName("player")
+	local raid, me = IsInRaid(), People.FullName("player")
+	local prefix = raid and "raid" or "party"
 	local isComplete = true
-	for i = 1, GetNumGroupMembers() do
+	-- Raid tokens include the player. Party tokens start with the first companion.
+	for i = 1, GetNumGroupMembers() - (raid and 0 or 1) do
 		local unit = prefix .. i
 		local name = UnitExists(unit) and People.FullName(unit)
-		isComplete = isComplete and name ~= nil
+		if not name then
+			isComplete = false
+		end
 		if name and name ~= me then
 			members[name] = true
 			if not inInstance or isDungeon then
@@ -138,6 +162,7 @@ local function LookAround()
 	end
 	NoteWhoLeft(before)
 	hasLooked = hasLooked or isComplete -- names may load a moment after the login
+	ns.Fire("MEMBERS_READ", members)
 end
 
 local function Prune()

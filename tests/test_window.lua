@@ -1204,3 +1204,47 @@ test("the tooltip says how long the player is saved to a raid", function()
 	frame.List.lines[2].scripts.OnEnter()
 	eq(table.concat(lines, "/"):find("Deadmines: saved for 1d, 1 of 3 bosses down.", 1, true) ~= nil, true)
 end)
+
+test("the channel must still be the one in the post prompt when Enter is pressed", function()
+	for _, change in ipairs({ { 4, "Trade", false }, { 5, "LookingForGroup", false }, { 4, "LookingForGroup", true }, {} }) do
+		local ns, game, frame = open_window({})
+		click_menu(frame.ListYourself)[4].isSelected()
+		local box = game.made.CallboardPrompt
+		local original = game.GetChannelList
+		game.GetChannelList = function() return unpack(change) end
+		box.Edit:SetText("LFM Scholo")
+		box.Edit.scripts.OnEnterPressed(box.Edit)
+		eq({ #whispers, ns.Contacts.PostWait(), box:IsShown(), box.Edit:GetText() }, { 0, 0, true, "LFM Scholo" })
+		assert(game.complaint and game.complaint == ns.L.CHANNEL_CHANGED)
+		game.GetChannelList = original
+		box.Edit.scripts.OnEnterPressed(box.Edit)
+		eq(whispers, { { "LFM Scholo", 4 } })
+	end
+end)
+
+test("a stale Ask button cannot send after the party, leader or listing changes", function()
+	for _, change in ipairs({ "leader", "party", "gone", "unknown" }) do
+		local results = { [1] = found("Ann Oak", 1, 3) }
+		local _, game, frame = open_window(results)
+		game.fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+		game.wait(0)
+		local button = frame.List.lines[2].Action
+		if change == "leader" then results[1].leaderName = "Ann Ash"
+		elseif change == "party" then results[1].partyGUID = "Party-2"
+		elseif change == "gone" then results[1].isDelisted = true
+		else results[1].leaderName = SECRET end
+		button.scripts.OnClick()
+		eq({ #whispers, game.complaint }, { 0, "This listing is gone." })
+	end
+end)
+
+test("an old Invite action cannot target someone who is no longer listed", function()
+	local results = { [1] = found("Ann Oak", 1, 1) }
+	local ns, game = open_window(results)
+	game.fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+	local entry = ns.Listings.Read(1)
+	local invited = 0
+	game.C_PartyInfo.InviteUnit = function() invited = invited + 1 end
+	results[1] = nil
+	eq({ ns.Contacts.Invite(entry, true), invited }, { false, 0 })
+end)

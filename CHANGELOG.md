@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.10.1
+
+- A chat post only goes to the channel you opened it for. If a new zone gave that number to another channel, Callboard tells you and sends nothing.
+- Ask and Invite check again that the listing and its leader are still the same before anything is sent.
+- If the game blocks a whisper, an invite or a post, Callboard says so and doesn't count it as sent.
+- A player whose surname hasn't loaded yet is no longer mixed up with someone who has the same first name.
+- "Invited you" goes away when the invite is withdrawn or runs out, and the row shows what it showed before.
+- An alert that had to wait is checked again before it pops up, so you don't hear about a group that filled up or was taken down.
+- A full five-player group gets no more dungeon alerts, but a raid you picked can still alert you. If a group started to fit while yours was full or you were in an instance, you hear about it afterwards.
+- A full listing no longer shows open roles.
+- Roles you ticked by hand under "I need" stay until someone joins, leaves or changes role. They only count for the category you ticked them in.
+- GearScore and item level are remembered separately, so a newer item level doesn't make an old GearScore look new.
+- Someone who posts again after ten quiet minutes gets the "New" label again.
+- The chat reader understands "arms or cath", "meat shield" and "anyone wanna duo" with a linked quest, and "my inventory is full" in a whisper isn't taken for "inv" anymore.
+
 ## 0.10.0
 
 Close the game completely before updating. This version has a new file that `/reload` doesn't find.

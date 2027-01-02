@@ -7,7 +7,7 @@
 	anything.
 ]]
 
-local _, ns = ...
+local ADDON_NAME, ns = ...
 local L, Readable, Messages = ns.L, ns.Readable, ns.Messages
 
 local Contacts = {}
@@ -29,16 +29,27 @@ local ANSWERS = {
 local sentAt, sentTo = -PAUSE, nil
 local confirmName, confirmUntil
 local postedAt = -POST_PAUSE
+local invitedBy -- accepting can close the invite before the roster names them
+local incoming -- an open invite covers the saved state until the game closes it
 
 -- States, saved for two hours
 
 local function SetState(name, state)
+	if confirmName == name then
+		confirmName = nil
+	end
+	if incoming and incoming.name == name then
+		incoming = nil
+	end
 	ns.Character("contacts")[name] = { state = state, at = time() }
 	ns.Fire("CONTACTS_CHANGED")
 end
 
 -- Returns the state and how many seconds it has stood.
 function Contacts.State(name, now)
+	if incoming and incoming.name == name and now - incoming.at < INVITE_OPEN then
+		return "invitedyou", now - incoming.at
+	end
 	local contact = name and ns.Character("contacts")[name]
 	if contact and now - contact.at < KEEP then
 		return contact.state, now - contact.at
@@ -48,7 +59,8 @@ end
 local function Prune()
 	local contacts, now = ns.Character("contacts"), time()
 	for name, contact in pairs(contacts) do
-		if type(contact) ~= "table" or type(contact.at) ~= "number" or now - contact.at >= KEEP then
+		if type(contact) ~= "table" or type(contact.at) ~= "number" or not L.STATES[contact.state]
+			or now - contact.at >= KEEP then
 			contacts[name] = nil
 		end
 	end
@@ -73,13 +85,33 @@ local function MayTalk()
 	return true
 end
 
-function Contacts.Whisper(name, text)
-	text = Messages.Cut(strtrim(text))
-	if not name or text == "" or not MayTalk() then
+-- The game reports a blocked call from inside the call, and nothing else about what became of it.
+local sending, blocked
+local function OnBlock(addon)
+	if sending and addon == ADDON_NAME then
+		blocked = true
+	end
+end
+ns.RegisterEvent("ADDON_ACTION_BLOCKED", OnBlock)
+ns.RegisterEvent("ADDON_ACTION_FORBIDDEN", OnBlock)
+
+local function Send(kind, text, target)
+	sending, blocked = true, false
+	C_ChatInfo.SendChatMessage(text, kind, nil, target)
+	sending = false
+	if blocked then
+		UIErrorsFrame:AddExternalErrorMessage(L.ACTION_BLOCKED)
 		return false
 	end
-	C_ChatInfo.SendChatMessage(text, "WHISPER", nil, name)
 	return true
+end
+
+function Contacts.Whisper(name, text)
+	text = Messages.Cut(strtrim(text))
+	if not ns.People.ContactName(name) or text == "" or not MayTalk() then
+		return false
+	end
+	return Send("WHISPER", text, name)
 end
 
 -- Seconds until the next post, 0 when it can go now.
@@ -97,8 +129,10 @@ function Contacts.Post(channelID, text)
 	if text == "" or not MayTalk() or not Contacts.CanPost() then
 		return false
 	end
+	if not Send("CHANNEL", text, channelID) then
+		return false
+	end
 	postedAt = GetTime()
-	C_ChatInfo.SendChatMessage(text, "CHANNEL", nil, channelID)
 	return true
 end
 
@@ -107,9 +141,12 @@ local function IsConfirming(name)
 end
 
 -- Someone already asked or invited needs a second click. Within the pause nothing is sent.
-local function MaySend(name, isSure)
-	local now = GetTime()
-	if not name then
+local function MaySend(entry, isSure)
+	local name, now = entry.name, GetTime()
+	if not ns.People.ContactName(name) or ns.People.InGroup(name) then
+		return false
+	elseif entry.resultID and not ns.Listings.IsStillThere(entry, true) then
+		UIErrorsFrame:AddExternalErrorMessage(L.GONE)
 		return false
 	elseif now - sentAt < PAUSE then
 		if name ~= sentTo then
@@ -135,7 +172,7 @@ end
 
 -- words: what the player chose to say, which needs no second click. line: the entry of Phrases it came from.
 function Contacts.Ask(entry, words, line)
-	if not MayTalk() or not MaySend(entry.name, words ~= nil)
+	if not MayTalk() or not MaySend(entry, words ~= nil)
 		or not Contacts.Whisper(entry.name, words or Messages.Message(entry)) then
 		return false
 	end
@@ -155,16 +192,21 @@ function Contacts.WhispersToo(entry)
 end
 
 function Contacts.Invite(entry, isSure)
-	if not Contacts.CanInvite() or not MaySend(entry.name, isSure) then
+	if not Contacts.CanInvite() or not MaySend(entry, isSure) then
 		return false
 	end
 	local isAsked = IsAskedAboutRaid()
+	sending, blocked = true, false
 	C_PartyInfo.InviteUnit(entry.name)
+	sending = false
+	if blocked then
+		UIErrorsFrame:AddExternalErrorMessage(L.ACTION_BLOCKED)
+		return false
+	end
 	if isAsked then
 		return true
 	end
-	if Contacts.WhispersToo(entry) then
-		Contacts.Whisper(entry.name, Messages.Message(entry))
+	if Contacts.WhispersToo(entry) and Contacts.Whisper(entry.name, Messages.Message(entry)) then
 		Messages.Used(entry)
 	end
 	Sent(entry.name, "invitesent")
@@ -198,7 +240,7 @@ function Contacts.Action(entry, now)
 	local problem
 	if entry.name and ns.People.InGroup(entry.name) then
 		text, problem = L.IN_MY_GROUP, L.ALREADY_IN_MY_GROUP
-	elseif not entry.name then
+	elseif not ns.People.ContactName(entry.name) then
 		problem = L.NO_NAME_YET
 	elseif isPlayer and not Contacts.CanInvite() then
 		problem = L.ONLY_LEADERS_INVITE
@@ -214,7 +256,7 @@ end
 -- Answers from people and the game
 
 local function CurrentState(name)
-	return (Contacts.State(Readable(name), time()))
+	return (Contacts.State(ns.People.ContactName(name), time()))
 end
 
 ns.RegisterEvent("CHAT_MSG_WHISPER", function(_, name)
@@ -223,16 +265,48 @@ ns.RegisterEvent("CHAT_MSG_WHISPER", function(_, name)
 	end
 end)
 
-ns.RegisterEvent("PARTY_INVITE_REQUEST", function(name)
-	local state = CurrentState(name)
-	if state == "asked" or state == "replied" or state == "invitedyou" then
-		SetState(name, "invitedyou")
+local function CloseInvite()
+	if incoming then
+		incoming = nil
+		ns.Fire("CONTACTS_CHANGED")
 	end
-end)
+end
 
--- Names can come as links, in color or in brackets.
+ns.RegisterEvent("PARTY_INVITE_REQUEST", function(name)
+	name = Readable(name)
+	local state = CurrentState(name)
+	if state ~= "asked" and state ~= "replied" and state ~= "invitedyou" then
+		CloseInvite()
+		return
+	end
+	local invite = { name = name, at = time() }
+	confirmName = nil
+	incoming, invitedBy = invite, name
+	C_Timer.After(INVITE_OPEN, function()
+		if incoming == invite then
+			CloseInvite()
+		end
+	end)
+	ns.Fire("CONTACTS_CHANGED")
+end)
+ns.RegisterEvent("PARTY_INVITE_CANCEL", CloseInvite)
+
+-- A label can show just "Ann". Only the player link itself identifies which Ann.
 local function Plain(text)
-	return (text:gsub("|H.-|h(.-)|h", "%1"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("[%[%]]", ""))
+	return (text:gsub("|Hplayer:([^:|]+)[^|]*|h.-|h", "%1"):gsub("|H.-|h(.-)|h", "%1")
+		:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn.-:", ""):gsub("|r", ""):gsub("[%[%]]", ""))
+end
+
+local function Escape(text)
+	return (text:gsub("(%W)", "%%%1"))
+end
+
+-- Turned around once, so a system message tells whose name is in it.
+for _, answer in ipairs(ANSWERS) do
+	local before, after = Plain(answer[1] or ""):match("^(.-)%%1?%$?s(.-)$")
+	if before then
+		answer.pattern = "^" .. Escape(before) .. "(.+)" .. Escape(after) .. "$"
+	end
 end
 
 ns.RegisterEvent("CHAT_MSG_SYSTEM", function(text)
@@ -241,31 +315,23 @@ ns.RegisterEvent("CHAT_MSG_SYSTEM", function(text)
 		return
 	end
 	text = Plain(text)
-	for name in pairs(ns.Character("contacts")) do
-		local state = CurrentState(name)
-		for _, answer in ipairs(ANSWERS) do
-			if state and answer[state] and text == Plain(answer[1]:format(name)) then
-				SetState(name, answer[2])
-				return
-			end
+	for _, answer in ipairs(ANSWERS) do
+		local name = answer.pattern and text:match(answer.pattern)
+		if name and answer[CurrentState(name)] then
+			SetState(name, answer[2])
+			return
 		end
 	end
 end)
 
-local function NoticeJoined()
-	local prefix = IsInRaid() and "raid" or "party"
-	for i = 1, GetNumGroupMembers() do
-		local name = ns.People.FullName(prefix .. i)
-		if CurrentState(name) == "invitesent" then
+-- People has already read these unit names, including names that loaded late.
+ns.On("MEMBERS_READ", function(members)
+	for name in pairs(members) do
+		local state = CurrentState(name)
+		if state == "invitesent" or (state and name == invitedBy) then
+			invitedBy = nil
 			SetState(name, "joined")
 		end
-	end
-end
-
-ns.RegisterEvent("GROUP_ROSTER_UPDATE", NoticeJoined)
-ns.RegisterEvent("UNIT_NAME_UPDATE", function(unit) -- names can load after their owners join
-	if unit:find("^party%d") or unit:find("^raid%d") then
-		NoticeJoined()
 	end
 end)
 

@@ -132,6 +132,8 @@ for key, text in pairs({
 	},
 	NO_MESSAGES_NOW = "O jogo está bloqueando mensagens de addons agora. Tente de novo depois da luta.",
 	TOO_SOON = "Espere um momento antes de pedir vaga ou convidar outra pessoa.",
+	CHANNEL_CHANGED = "O canal mudou ou está indisponível. Selecione o canal de novo.",
+	ACTION_BLOCKED = "O jogo bloqueou esta ação. Tente novamente.",
 	ACCEPT_INVITE = "Aceite o convite na janela do próprio jogo.",
 	IN_MY_GROUP = "No seu grupo",
 	ALREADY_IN_MY_GROUP = "Já está no seu grupo.",

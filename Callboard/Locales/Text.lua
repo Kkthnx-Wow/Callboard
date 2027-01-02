@@ -142,6 +142,8 @@ ns.L = {
 	},
 	NO_MESSAGES_NOW = "The game blocks addon messages right now. Try again after the fight.",
 	TOO_SOON = "Wait a moment before you ask or invite someone else.",
+	CHANNEL_CHANGED = "The channel changed or is unavailable. Choose the channel again.",
+	ACTION_BLOCKED = "The game blocked this action. Try again.",
 	ACCEPT_INVITE = "Accept the invite in the game's own window.",
 	IN_MY_GROUP = "In your group",
 	ALREADY_IN_MY_GROUP = "Already in your group.",

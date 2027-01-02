@@ -128,7 +128,7 @@ end
 
 function RowMenu.Open(row, entry)
 	local name = entry.name
-	local noName = name == nil and L.NO_NAME_YET or nil
+	local noName = not ns.People.ContactName(name) and L.NO_NAME_YET or nil
 	MenuUtil.CreateContextMenu(row, function(_, root)
 		root:CreateTitle(name or (entry.kind == "player" and L.UNKNOWN_PLAYER or L.UNKNOWN_LEADER))
 		local noWhisper = noName or (C_ChatInfo.InChatMessagingLockdown() and L.NO_MESSAGES_NOW or nil)
@@ -146,7 +146,7 @@ function RowMenu.Open(row, entry)
 		end), L.INVITE, noName or (isGrouped and L.ALREADY_GROUPED) or (not Contacts.CanInvite() and L.ONLY_LEADERS_INVITE) or nil)
 		SetProblem(root:CreateButton(L.COPY_NAME, function()
 			Prompt.Show(L.COPY_HINT, name)
-		end), L.COPY_NAME, noName)
+		end), L.COPY_NAME, name == nil and L.NO_NAME_YET or nil)
 		root:CreateDivider()
 		SetProblem(root:CreateCheckbox(L.GOOD_PLAYER, function()
 			local person = People.Known(name)

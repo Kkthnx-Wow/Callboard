@@ -340,3 +340,47 @@ test("a full group needs nobody, also while a member has no role", function()
 	local ns = setup({ [1] = result("Ann Oak", { numMembers = 5, counts = { TANK = 1, HEALER = 0, DAMAGER = 3, NOROLE = 1 } }) })
 	eq(ns.Listings.Read(1).wants, { tank = false, healer = false, dps = false })
 end)
+
+test("a full listing overrides delayed, hidden and missing role counts", function()
+	for _, counts in ipairs({ { TANK = 1, HEALER = 0, DAMAGER = 2, NOROLE = 0 }, SECRET, false }) do
+		local ns = setup({ [1] = result("Ann Oak", { numMembers = 5, counts = counts }) })
+		eq(ns.Listings.Read(1).wants, { tank = false, healer = false, dps = false })
+	end
+end)
+
+test("missing role counts do not imply a definite opening", function()
+	local ns = setup({ [1] = result("Ann Oak", { numMembers = 4, counts = { TANK = 1, HEALER = 0, DAMAGER = 2, NOROLE = SECRET } }) })
+	local entry = ns.Listings.Read(1)
+	eq({ entry.unassigned, entry.wants.healer, entry.wants.tank }, { 1, nil, false })
+end)
+
+test("a forbidden search releases the pending request immediately", function()
+	local ns, game = setup({})
+	game.C_LFGList.Search = function() game.fire("ADDON_ACTION_FORBIDDEN", "Callboard", "C_LFGList.Search()") end
+	eq({ ns.Listings.Search(2, { 7 }), ns.Listings.State(), ns.Listings.CanSearch() }, { false, "refused", true })
+	game.wait(16)
+	eq(ns.Listings.State(), "refused")
+end)
+
+test("a new lock before the deferred unlock keeps every listing hidden", function()
+	local ns, game = setup({ [1] = result("Ann Oak") })
+	ns.Listings.Search(2, { 7 }) game.fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+	lock(game)
+	game.fire("ADDON_RESTRICTION_STATE_CHANGED", 5, 0)
+	lock(game)
+	game.wait(0)
+	eq({ ns.Listings.State(), #rows(ns).groups }, { "locked", 0 })
+	unlock(game)
+	eq({ ns.Listings.State(), #rows(ns).groups }, { "idle", 1 })
+end)
+
+test("a listing with no readable party identifier cannot enter row comparisons", function()
+	local ns = setup({ [1] = result("Ann Oak", { partyGUID = SECRET }) })
+	eq({ ns.Listings.Read(1) }, { nil, "hidden" })
+end)
+
+test("a synchronous search failure is returned to the caller", function()
+	local ns, game = setup({})
+	game.C_LFGList.Search = function() game.fire("LFG_LIST_SEARCH_FAILED") end
+	eq({ ns.Listings.Search(2, { 7 }), ns.Listings.State() }, { false, "failed" })
+end)

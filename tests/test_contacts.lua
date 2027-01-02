@@ -370,3 +370,157 @@ test("an answer stands out on the button until its writer is in the group", func
 	game.fire("CHAT_MSG_WHISPER", "sure", "Bob Elm")
 	eq(c.Action({ kind = "group", name = "Bob Elm" }, game.time()).isNews, true)
 end)
+
+test("a system link can display a first name and still identify exactly one invite", function()
+	local c, game = setup()
+	c.Invite(PLAYER)
+	game.wait(3)
+	c.Invite({ name = "Bob Oak", kind = "player", activities = {} })
+	game.fire("CHAT_MSG_SYSTEM", "|cnHIGHLIGHT_FONT_COLOR:|Hplayer:Bob Elm:7:WHISPER|h[Bob]|h|r declines your group invitation.")
+	eq({ state(c, game, "Bob Elm"), state(c, game, "Bob Oak") }, { "declined", "invitesent" })
+end)
+
+test("never apply a different player's linked answer to the visible name", function()
+	local c, game = setup()
+	c.Invite(PLAYER)
+	game.fire("CHAT_MSG_SYSTEM", "|Hplayer:Bob Oak|h[Bob Elm]|h is already in a group.")
+	eq(state(c, game, "Bob Elm"), "invitesent")
+end)
+
+test("a cancelled invite restores the reply and its original time, including after a repeat", function()
+	local c, game = setup()
+	c.Ask(GROUP)
+	game.fire("CHAT_MSG_WHISPER", "yes", "Ann Oak")
+	game.wait(8)
+	game.fire("PARTY_INVITE_REQUEST", "Ann Oak")
+	game.fire("PARTY_INVITE_REQUEST", "Ann Oak")
+	game.wait(2)
+	game.fire("PARTY_INVITE_CANCEL")
+	eq({ c.State("Ann Oak", game.time()) }, { "replied", 10 })
+	eq(c.Action(GROUP, game.time()).answers, true)
+end)
+
+test("an invite that times out releases the old action without a new chat event", function()
+	local c, game = setup()
+	c.Ask(GROUP)
+	game.fire("PARTY_INVITE_REQUEST", "Ann Oak")
+	game.wait(30)
+	game.fire("PARTY_INVITE_REQUEST", "Ann Oak")
+	game.wait(31)
+	eq(state(c, game, "Ann Oak"), "invitedyou")
+	game.wait(29)
+	eq({ c.State("Ann Oak", game.time()) }, { "asked", 90 })
+end)
+
+test("accepting an incoming invite wins over a later cancel notification", function()
+	local c, game, o = setup()
+	c.Ask(GROUP)
+	game.fire("PARTY_INVITE_REQUEST", "Ann Oak")
+	o.grouped, o.party = true, { "Ann Oak" }
+	game.fire("GROUP_ROSTER_UPDATE")
+	game.fire("PARTY_INVITE_CANCEL")
+	eq(state(c, game, "Ann Oak"), "joined")
+end)
+
+test("a pending invite from another player releases the old popup and ignores strangers", function()
+	local c, game = setup()
+	c.Ask(GROUP)
+	game.fire("PARTY_INVITE_REQUEST", "Ann Oak")
+	game.fire("PARTY_INVITE_REQUEST", "Ann Ash")
+	eq({ state(c, game, "Ann Oak"), state(c, game, "Ann Ash") }, { "asked" })
+end)
+
+test("a row menu left open across a join cannot invite or ask a groupmate again", function()
+	local c, game, o = setup({ grouped = true, leader = true, party = { "Ann Oak", "Bob Elm" } })
+	game.fire("GROUP_ROSTER_UPDATE")
+	eq({ c.Invite(PLAYER, true), c.Ask(GROUP, "Room?"), #o.invited, #o.sent }, { false, false, 0, 0 })
+	eq(c.Whisper("Bob Elm", "Hi"), true)
+end)
+
+test("a blocked ask never marks the contact or consumes the next click", function()
+	local c, game, o = setup()
+	local send = game.C_ChatInfo.SendChatMessage
+	game.C_ChatInfo.SendChatMessage = function() game.fire("ADDON_ACTION_BLOCKED", "Callboard", "C_ChatInfo.SendChatMessage()") end
+	eq({ c.Ask(GROUP), state(c, game, "Ann Oak") }, { false })
+	game.C_ChatInfo.SendChatMessage = send
+	eq({ c.Ask(GROUP), #o.sent }, { true, 1 })
+end)
+
+test("a forbidden invite never sends its extra whisper", function()
+	local c, game, o = setup({ account = { inviteWhisper = true, inviteMessage = "Hi" } })
+	game.C_PartyInfo.InviteUnit = function() game.fire("ADDON_ACTION_FORBIDDEN", "Callboard", "InviteUnit()") end
+	eq({ c.Invite(PLAYER), #o.sent, state(c, game, "Bob Elm") }, { false, 0 })
+end)
+
+test("a block during a post leaves the cooldown free and unrelated blocks do not", function()
+	local c, game = setup()
+	local addon = "Callboard"
+	game.C_ChatInfo.SendChatMessage = function() game.fire("ADDON_ACTION_BLOCKED", addon, "SendChatMessage()") end
+	eq({ c.Post(3, "test"), c.PostWait() }, { false, 0 })
+	addon = "Another"
+	eq({ c.Post(3, "test"), c.PostWait() }, { true, 30 })
+end)
+
+test("a damaged contact cannot stop a row from drawing", function()
+	local c, game = setup({ contacts = { ["Ann Oak"] = { at = 1700000999, state = "oldstate" } } })
+	game.fire("PLAYER_LOGIN")
+	eq(c.Action(GROUP, game.time()).text, "Ask")
+end)
+
+test("an unrelated system line does not visit every previous contact", function()
+	local contacts = {}
+	for i = 1, 200 do contacts["Ann " .. i] = { at = 1700000990, state = "asked" } end
+	local _, game, _, ns = setup({ contacts = contacts })
+	local reads, read = 0, ns.Character
+	ns.Character = function(key) reads = reads + 1 return read(key) end
+	game.fire("CHAT_MSG_SYSTEM", "You have joined the queue.")
+	assert(reads <= 1, "looked up contacts " .. reads .. " times")
+end)
+
+test("a numbered format and the two surnames still select the right person", function()
+	local c, game = setup({ notFound = "Offline (%1$s)!" })
+	c.Ask(GROUP)
+	game.fire("CHAT_MSG_SYSTEM", "Offline (Ann Ash)!")
+	eq(state(c, game, "Ann Oak"), "asked")
+	game.fire("CHAT_MSG_SYSTEM", "Offline (Ann Oak)!")
+	eq(state(c, game, "Ann Oak"), "offline")
+end)
+
+test("a changed contact state needs its own confirmation", function()
+	local c, game, o = setup()
+	c.Ask(GROUP)
+	game.wait(3)
+	eq(c.Ask(GROUP), false)
+	game.fire("CHAT_MSG_SYSTEM", "No player named 'Ann Oak' is currently playing.")
+	eq({ c.Ask(GROUP), #o.sent }, { false, 1 })
+end)
+
+test("regional names never send to a first name alone and preserve the client's separator", function()
+	local sent = {}
+	local ns = load_addon({ "Core", "Text", "Data", "People", "Messages", "Contacts" }, {
+		RegionalUniqueNamesEnabled = function() return true end,
+		Constants = { CharacterNameSeparatorConsts = { CHARACTERNAME_SURNAME_SEPARATOR = "·" } },
+		C_ChatInfo = { InChatMessagingLockdown = function() return false end,
+			SendChatMessage = function(_, _, _, name) sent[#sent + 1] = name end },
+	})
+	local c = ns.Contacts
+	eq({ c.Whisper("Ann", "hi"), c.Whisper("Ann·", "hi"), c.Whisper("Ann·Öak", "hi") }, { false, false, true })
+	eq(sent, { "Ann·Öak" })
+end)
+
+test("accepting counts as joined also when the invite closes before the roster changes", function()
+	local c, game, o = setup()
+	c.Ask(GROUP)
+	game.fire("PARTY_INVITE_REQUEST", "Ann Oak")
+	game.fire("PARTY_INVITE_CANCEL")
+	o.grouped, o.party = true, { "Ann Oak" }
+	game.fire("GROUP_ROSTER_UPDATE")
+	eq(state(c, game, "Ann Oak"), "joined")
+end)
+
+test("a block without the name of the function still counts", function()
+	local c, game = setup()
+	game.C_ChatInfo.SendChatMessage = function() game.fire("ADDON_ACTION_FORBIDDEN", "Callboard", "UNKNOWN()") end
+	eq(c.Ask(GROUP), false)
+	eq(state(c, game, "Ann Oak"), nil)
+end)

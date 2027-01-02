@@ -303,13 +303,17 @@ end
 
 -- Whole messages
 
+local function OwnFacts(entry)
+	local facts = MyFacts(entry)
+	facts.activity = facts.activity or (entry.kind == "player" and L.OUR_GROUP or L.YOUR_GROUP)
+	return facts
+end
+
 -- The player's own message, or a prepared one while they have none.
 function Messages.Message(entry)
 	local own = ns.Account(entry.kind == "player" and "inviteMessage" or "askMessage")
 	if own ~= "" then
-		local facts = MyFacts(entry)
-		facts.activity = facts.activity or (entry.kind == "player" and L.OUR_GROUP or L.YOUR_GROUP)
-		return (Write(entry.kind, own, facts))
+		return (Write(entry.kind, own, OwnFacts(entry)))
 	end
 	local line, facts = Draft(entry)
 	return line and (Write(entry.kind, line, facts)) or ""
@@ -318,7 +322,7 @@ end
 -- What a message would say about one of the player's own picks. Also returns its length before the cut.
 function Messages.Preview(kind, template)
 	local activity = next(ns.Context.Picks()) or ns.Activities.InCategory(ns.Character("category"))[1]
-	return Write(kind, template, MyFacts({ kind = kind, activities = { activity } }))
+	return Write(kind, template, OwnFacts({ kind = kind, activities = { activity } }))
 end
 
 -- Also returns the group size, when all of them agree on it.

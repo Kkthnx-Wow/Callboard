@@ -30,6 +30,9 @@ function new_game(overrides)
 	env.CreateFrame = function() return new_frame(env) end
 	env.canaccessvalue = function(value) return not rawequal(value, SECRET) end
 	env.UnitName = function() return "Me", "Myself" end
+	env.UnitNameUnmodified = function(unit) return env.UnitName(unit) end
+	env.RegionalUniqueNamesEnabled = function() return false end
+	env.UnitGUID = function(unit) return unit end
 	env.UnitExists = function() return true end
 	env.IsInInstance = function() return false, "none" end
 	env.GetTime = function() return env.now end
